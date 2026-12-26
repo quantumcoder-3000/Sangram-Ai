@@ -1,0 +1,31 @@
+name: Isolated Task 03 verification
+on:
+  push:
+    branches: ['codex/qa-03-hold-649d22e']
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Prepare pinned QA copy
+        run: |
+          set -euo pipefail
+          git clone -q --no-checkout https://github.com/Nickroy07/Sangram-Ai.git "$RUNNER_TEMP/base"
+          cd "$RUNNER_TEMP/base"
+          git checkout -q --detach 649d22e7c6fc0e893208f14dbccde0ef2e2d6556
+          git rev-parse HEAD
+          cd backend
+          python -m pip install --disable-pip-version-check -q -r requirements.txt
+          python --version
+          python -m pytest --version
+          git grep -lE 'KEY_ATTR|_complete_gemini|OPENROUTER_API_KEY|FREE_ONLY|provider_for\(' -- app tests
+          git grep -nE 'FREE_MODELS|model_gateway|is_available' -- tests | head -80
+          git ls-files 'tests/test_*.py'
