@@ -59,7 +59,7 @@ diff --git a/backend/app/services/model_gateway.py b/backend/app/services/model_
      except (KeyError, TypeError, ValueError, InvalidOperation):
          pass
      # The price cap is preventive. This response check is a second line of
-@@ -45,72 +56,69 @@
+@@ -45,72 +56,71 @@
      "grok": ("xai", "grok-3-mini"),
  }
  
@@ -110,6 +110,8 @@ diff --git a/backend/app/services/model_gateway.py b/backend/app/services/model_
 +
 +    def provider_for(self, model_id: str) -> tuple[str, str, str]:
 +        # Both create/retry and BudgetedGateway call this before recording usage.
++        if self.settings.FREE_ONLY and model_id not in _PINNED_ROUTES:
++            raise ValidationError("Selected model is not configured for the free beta.")
 +        api_model = FREE_MODELS.get(model_id, "")
 +        self._check_route(model_id, "openrouter", api_model)
 +        key = self.settings.OPENROUTER_API_KEY.strip()
@@ -174,7 +176,7 @@ diff --git a/backend/app/services/model_gateway.py b/backend/app/services/model_
          try:
              from google import genai
              from google.genai import errors as genai_errors
-@@ -244,6 +252,7 @@
+@@ -244,6 +254,7 @@
  
      async def complete(self, model_id: str, system_prompt: str, user_message: str, history: str = "") -> str:
          provider, api_model, key = self.provider_for(model_id)
@@ -182,7 +184,7 @@ diff --git a/backend/app/services/model_gateway.py b/backend/app/services/model_
          prompt = f"{history}\n\n{user_message}" if history else user_message
  
          if provider == "google":
-@@ -264,6 +273,8 @@
+@@ -264,6 +275,8 @@
                      if provider == "openrouter":
                          headers["HTTP-Referer"] = "https://sangramai.tech"
                          headers["X-Title"] = "Sangram AI"
@@ -191,7 +193,7 @@ diff --git a/backend/app/services/model_gateway.py b/backend/app/services/model_
                      response = await client.post(
                          base,
                          headers=headers,
-@@ -280,10 +291,13 @@
+@@ -280,10 +293,13 @@
                              ],
                          },
                      )
@@ -212,7 +214,7 @@ diff --git a/backend/tests/test_generation_hold.py b/backend/tests/test_generati
 new file mode 100644
 --- /dev/null
 +++ b/backend/tests/test_generation_hold.py
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,296 @@
 +"""Task 03. Only ASGI, in-memory SQLite and intercepted provider transports."""
 +import asyncio
 +import json
@@ -291,6 +293,8 @@ new file mode 100644
 +    catalog = (await auth_client.get("/api/models")).json()
 +    assert {m["id"]: m["apiModel"] for m in catalog} == ROUTES
 +    assert len(catalog) == 2 and all(m["is_available"] is False for m in catalog)
++    for model in catalog:
++        assert model["desc"] == model_gateway.HOLD_MESSAGE
 +    for alias in ROUTES:
 +        assert (await auth_client.get("/api/models/" + alias)).json()["is_available"] is False
 +    payload = {"question": QUESTION, "modelA": "gemma", "modelB": "nemotron_lightning"}
@@ -337,6 +341,22 @@ new file mode 100644
 +    charge.assert_not_awaited()
 +    assert not calls
 +    print(f"direct env={env} blocked={len(model_gateway.MODEL_MAP)} charges=0 outbound=0")
++
++
++@pytest.mark.parametrize("has_key", [False, True])
++async def test_budgeted_dispatch_held(hold, has_key, monkeypatch):
++    settings, calls = hold
++    if not has_key:
++        monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
++    gateway = BudgetedGateway("story")
++    charge = AsyncMock()
++    monkeypatch.setattr(battle_service, "charge_dispatch", charge)
++    for alias in ROUTES:
++        with pytest.raises(ForbiddenError):
++            await gateway.complete(alias, "system", QUESTION)
++    charge.assert_not_awaited()
++    assert not calls
++    print(f"dispatch key_present={has_key} blocked=2 charges=0 outbound=0")
 +
 +
 +async def test_queued_after_hold(hold, db_factory, monkeypatch):
@@ -548,7 +568,7 @@ diff --git a/backend/tests/test_gemini_integration.py b/backend/tests/test_gemin
  from app.services.model_gateway import ModelGatewayService
  
  
-@@ -33,25 +33,21 @@
+@@ -33,29 +33,25 @@
      assert settings.GEMINI_MODEL == "gemini-3.8-flash"
  
  
@@ -566,7 +586,8 @@ diff --git a/backend/tests/test_gemini_integration.py b/backend/tests/test_gemin
 +        gateway.provider_for("gemini")
  
  
- def test_provider_for_gemini_missing_key():
+-def test_provider_for_gemini_missing_key():
++def test_direct_gemini_held_without_key():
      gateway = ModelGatewayService()
      gateway.settings.GOOGLE_API_KEY = ""
  
@@ -578,6 +599,11 @@ diff --git a/backend/tests/test_gemini_integration.py b/backend/tests/test_gemin
  
  
  @pytest.mark.asyncio
+-async def test_get_active_models_includes_gemini():
++async def test_gemini_metadata_is_unavailable():
+     gateway = ModelGatewayService()
+     gateway.settings.GOOGLE_API_KEY = "test-google-key"
+     gateway.settings.GEMINI_MODEL = "gemini-3.5-flash"
 @@ -63,12 +59,11 @@
      models = await gateway.get_active_models()
      gemini_profile = next((m for m in models if m.id == "gemini"), None)
@@ -613,7 +639,7 @@ diff --git a/backend/tests/test_gemini_integration.py b/backend/tests/test_gemin
      gateway = ModelGatewayService()
      gateway.settings.GOOGLE_API_KEY = "test-key"
  
-@@ -95,9 +94,13 @@
+@@ -95,14 +94,18 @@
      mock_client = MagicMock()
      mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
  
@@ -628,6 +654,12 @@ diff --git a/backend/tests/test_gemini_integration.py b/backend/tests/test_gemin
          assert exc_info.value.code == AppErrorCode.EMPTY_RESPONSE
  
  
+ @pytest.mark.asyncio
+-async def test_multi_model_availability_openai_and_gemini():
++async def test_direct_models_unavailable_even_with_keys():
+     gateway = ModelGatewayService()
+     gateway.settings.OPENAI_API_KEY = "test-openai-key"
+     gateway.settings.GOOGLE_API_KEY = "test-google-key"
 @@ -110,5 +113,5 @@
      models = await gateway.get_active_models()
      model_dict = {m.id: m for m in models}

@@ -49,7 +49,7 @@ jobs:
           PY
           python -m ruff check app/services/model_gateway.py app/core/config.py tests/test_generation_hold.py tests/test_free_budget.py tests/test_free_beta_journey.py tests/test_battle_cancellation.py tests/test_gemini_integration.py
           python "$RUNNER_TEMP/offline.py" -q -s --tb=short --disable-warnings tests/test_generation_hold.py
-          python "$RUNNER_TEMP/offline.py" -q --tb=short --disable-warnings
+          python "$RUNNER_TEMP/offline.py" -q --tb=short
           cd ..
           git apply -R --check "$patch"
           git apply -R "$patch"
