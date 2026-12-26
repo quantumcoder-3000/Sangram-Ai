@@ -48,7 +48,7 @@ jobs:
           def offline(*a, **kw):
               raise AssertionError("offline regression only")
           socket.socket.connect = socket.socket.connect_ex = offline
-          raise SystemExit(pytest.main(["-q","--tb=short","--disable-warnings"]))
+          raise SystemExit(pytest.main(["-q","--tb=short"]))
           PY
       - name: Guard checks and fresh PostgreSQL 16
         if: always()
@@ -71,6 +71,9 @@ jobs:
             sleep 1
           done
           export SANGRAM_PG_TEST_URL="postgresql+asyncpg://sangram_test04:$POSTGRES_PASSWORD@127.0.0.1:$port/$db"
+          if SANGRAM_PG_TEST_URL="${SANGRAM_PG_TEST_URL%/*}/postgres" python qa04/run.py > "$RUNNER_TEMP/deny" 2>&1; then exit 1; fi
+          grep -q 'Expected an explicit disposable' "$RUNNER_TEMP/deny"
+          echo 'PASS default database rejection'
           timeout 120 python qa04/run.py
           if python qa04/run.py > "$RUNNER_TEMP/deny" 2>&1; then exit 1; fi
           grep -q 'Refusing a nonempty database' "$RUNNER_TEMP/deny"

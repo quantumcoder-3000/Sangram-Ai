@@ -322,7 +322,7 @@ diff --git a/backend/qa04/cases.py b/backend/qa04/cases.py
 new file mode 100644
 --- /dev/null
 +++ b/backend/qa04/cases.py
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,419 @@
 +"""Run only through qa04/run.py, separate from the SQLite tests."""
 +import asyncio
 +from collections import Counter
@@ -689,3 +689,56 @@ new file mode 100644
 +    assert not calls
 +    await ledger(factory, 2, 0)
 +    print("LIFESPAN startup_closed=1 periodic_closed=1 calls=0 clean_shutdown=1")
++
++
++async def test_skip_locked_then_recheck(pg):
++    factory, calls, _ = pg
++    _, bid = await start(factory)
++    await age(factory, bid)
++    async with factory.begin() as writer:
++        row = await writer.scalar(select(Battle).where(Battle.id == bid).with_for_update())
++        async with asyncio.timeout(3):
++            assert sum(await race(factory, 2, sweep)) == 0
++        await ledger(factory, 1, 0)
++        # A legitimate checkpoint became visible before the next sweep.
++        row.updated_at = func.clock_timestamp()
++    assert sum(await race(factory, 2, sweep)) == 0
++    await ledger(factory, 1, 0)
++    assert (await snapshot(factory, bid))[0] == "pending"
++    await age(factory, bid)
++    assert sum(await race(factory, 2, sweep)) == 1
++    assert (await snapshot(factory, bid))[:2] == ("failed", service.INTERRUPTED)
++    assert not calls
++    await ledger(factory, 1, 0)
++    print("LOCKED skipped=1 refreshed_preserved=1 expired_closed=1 calls=0")
++
++
++async def test_recovered_synthesis_cannot_publish(pg, monkeypatch):
++    factory, calls, _ = pg
++    worker, bid = await start(factory)
++    paused, release = asyncio.Event(), asyncio.Event()
++
++    async def reply(self, model, *args):
++        calls.append(model)
++        if len(calls) == 9:
++            paused.set()
++            await release.wait()
++        return "fictional result"
++
++    monkeypatch.setattr(ModelGatewayService, "complete", reply)
++    async with asyncio.timeout(15):
++        task = asyncio.create_task(execute(worker, bid))
++        try:
++            await paused.wait()
++            await age(factory, bid)  # simulate a process suspended beyond its lease
++            assert sum(await race(factory, 2, sweep)) == 1
++            before = await snapshot(factory, bid)
++            assert before[:4] == ("failed", service.INTERRUPTED, 8, 4)
++            await ledger(factory, 1, 9)
++        finally:
++            release.set()
++            await task
++    assert await snapshot(factory, bid) == before
++    assert len(calls) == 9
++    await ledger(factory, 1, 9)
++    print("FENCED recovered=1 late_completions=0 calls=9 slots=1")
