@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verify fixture baseline
@@ -20,7 +20,55 @@ jobs:
           git checkout --quiet --detach b181ec463800605ab4a333358f86e2404b9ed0d8
           git apply "$GITHUB_WORKSPACE/deliverables/Sangram-AI-auth.patch"
           git apply "$GITHUB_WORKSPACE/deliverables/Sangram-01-Arena-Workspace/01-arena-workspace.patch"
-          git apply --check "$GITHUB_WORKSPACE/deliverables/Sangram-02-Battle-Replay/02-battle-replay.patch"
-          google-chrome --version
+          git add -f frontend
+          git -c user.name=QA -c user.email=qa@example.org commit -qm "Local frontend baseline"
           node --version
-          test -f frontend/package-lock.json
+          google-chrome --version
+          chromedriver --version
+          cd frontend
+          npm ci --ignore-scripts --no-fund --no-audit
+      - name: Reproduce before and verify after
+        run: |
+          set -euo pipefail
+          export REPLAY_OUT="$RUNNER_TEMP/evidence"
+          mkdir -p "$REPLAY_OUT"
+          src="$GITHUB_WORKSPACE/deliverables/Sangram-02-Battle-Replay/source/frontend"
+          cd "$RUNNER_TEMP/base/frontend"
+          cp "$src"/.smoke/replay* .smoke/
+          node .smoke/replay.test.mjs --before > "$RUNNER_TEMP/before.log" 2>&1 && exit 1 || status=$?
+          cat "$RUNNER_TEMP/before.log"
+          test "$status" = 1
+          grep -q 'REPRODUCED 0,0,0,8' "$RUNNER_TEMP/before.log"
+          cp "$src/src/pages/app/ArenaViewPage.jsx" src/pages/app/
+          node .smoke/replay.test.mjs
+          npm run build
+          cd ..
+          git add -f frontend/.smoke/replay* frontend/src/pages/app/ArenaViewPage.jsx
+          git diff --cached --check
+          git diff --cached --binary --full-index > "$REPLAY_OUT/02-battle-replay.patch"
+          git worktree add --quiet --detach "$RUNNER_TEMP/fresh" HEAD
+          cd "$RUNNER_TEMP/fresh"
+          patch="$REPLAY_OUT/02-battle-replay.patch"
+          git apply --check "$patch"
+          git apply --whitespace=error "$patch"
+          for f in frontend/.smoke/replay* frontend/src/pages/app/ArenaViewPage.jsx; do cmp "$f" "$RUNNER_TEMP/base/$f"; done
+          git apply -R --check "$patch"
+          git apply -R "$patch"
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all frontend)"
+          cd "$REPLAY_OUT"
+          sha256sum *
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replay-evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 3
+      - name: Export verified replay files
+        run: |
+          cd "$RUNNER_TEMP/evidence"
+          python - <<'PY'
+          import base64,glob
+          for p in sorted(glob.glob('*')):
+              b=base64.b64encode(open(p,'rb').read()).decode()
+              for i in range(0,len(b),4096): print('DATA02',p,i,b[i:i+4096])
+          PY
