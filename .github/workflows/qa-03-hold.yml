@@ -26,6 +26,33 @@ jobs:
           python -m pip install --disable-pip-version-check -q -r requirements.txt
           python --version
           python -m pytest --version
-          git grep -lE 'KEY_ATTR|_complete_gemini|OPENROUTER_API_KEY|FREE_ONLY|provider_for\(' -- app tests
-          git grep -nE 'FREE_MODELS|model_gateway|is_available' -- tests | head -80
-          git ls-files 'tests/test_*.py'
+      - name: Apply patch on fresh worktree and verify the hold
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/base"
+          git worktree add --quiet --detach "$RUNNER_TEMP/clean" HEAD
+          cd "$RUNNER_TEMP/clean"
+          patch="$GITHUB_WORKSPACE/deliverables/Sangram-03-Free-Model-Guardrails/03-generation-hold.patch"
+          sha256sum "$patch"
+          git apply --check "$patch"
+          git apply --whitespace=error "$patch"
+          git diff --exit-code -- .github backend/app/services/battle_service.py backend/app/services/free_budget.py
+          cd backend
+          cat > "$RUNNER_TEMP/offline.py" <<'PY'
+          import sys, socket, pytest
+          def offline(self, *args, **kwargs):
+              raise AssertionError("External connections are disabled for QA")
+          socket.socket.connect = offline
+          socket.socket.connect_ex = offline
+          sys.path.insert(0, ".")
+          raise SystemExit(pytest.main(sys.argv[1:]))
+          PY
+          python -m ruff check app/services/model_gateway.py app/core/config.py tests/test_generation_hold.py tests/test_free_budget.py tests/test_free_beta_journey.py tests/test_battle_cancellation.py tests/test_gemini_integration.py
+          python "$RUNNER_TEMP/offline.py" -q -s --tb=short --disable-warnings tests/test_generation_hold.py
+          python "$RUNNER_TEMP/offline.py" -q --tb=short --disable-warnings
+          cd ..
+          git apply -R --check "$patch"
+          git apply -R "$patch"
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+          echo 'PASS fresh apply, protected paths and clean rollback'
