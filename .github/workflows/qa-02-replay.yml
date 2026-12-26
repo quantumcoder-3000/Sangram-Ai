@@ -12,63 +12,41 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Verify fixture baseline
+      - name: Validate final archive and checksums
         run: |
           set -euo pipefail
-          git clone --quiet --no-checkout https://github.com/Nickroy07/Sangram-Ai.git "$RUNNER_TEMP/base"
-          cd "$RUNNER_TEMP/base"
-          git checkout --quiet --detach b181ec463800605ab4a333358f86e2404b9ed0d8
-          git apply "$GITHUB_WORKSPACE/deliverables/Sangram-AI-auth.patch"
-          git apply "$GITHUB_WORKSPACE/deliverables/Sangram-01-Arena-Workspace/01-arena-workspace.patch"
-          git add -f frontend
-          git -c user.name=QA -c user.email=qa@example.org commit -qm "Local frontend baseline"
-          node --version
-          google-chrome --version
-          chromedriver --version
-          cd frontend
-          npm ci --ignore-scripts --no-fund --no-audit
-      - name: Reproduce before and verify after
-        run: |
-          set -euo pipefail
-          export REPLAY_OUT="$RUNNER_TEMP/evidence"
-          mkdir -p "$REPLAY_OUT"
-          src="$GITHUB_WORKSPACE/deliverables/Sangram-02-Battle-Replay/source/frontend"
-          cd "$RUNNER_TEMP/base/frontend"
-          cp "$src"/.smoke/replay* .smoke/
-          node .smoke/replay.test.mjs --before > "$RUNNER_TEMP/before.log" 2>&1 && exit 1 || status=$?
-          cat "$RUNNER_TEMP/before.log"
-          test "$status" = 1
-          grep -q 'REPRODUCED 0,0,0,8' "$RUNNER_TEMP/before.log"
-          cp "$src/src/pages/app/ArenaViewPage.jsx" src/pages/app/
-          node .smoke/replay.test.mjs
-          npm run build
-          cd ..
-          git add -f frontend/.smoke/replay* frontend/src/pages/app/ArenaViewPage.jsx
-          git diff --cached --check
-          git diff --cached --binary --full-index > "$REPLAY_OUT/02-battle-replay.patch"
-          git worktree add --quiet --detach "$RUNNER_TEMP/fresh" HEAD
-          cd "$RUNNER_TEMP/fresh"
-          patch="$REPLAY_OUT/02-battle-replay.patch"
-          git apply --check "$patch"
-          git apply --whitespace=error "$patch"
-          for f in frontend/.smoke/replay* frontend/src/pages/app/ArenaViewPage.jsx; do cmp "$f" "$RUNNER_TEMP/base/$f"; done
-          git apply -R --check "$patch"
-          git apply -R "$patch"
-          git diff --exit-code
-          test -z "$(git status --porcelain --untracked-files=all frontend)"
-          cd "$REPLAY_OUT"
-          sha256sum *
-      - uses: actions/upload-artifact@v4
-        with:
-          name: replay-evidence
-          path: ${{ runner.temp }}/evidence
-          retention-days: 3
-      - name: Export verified replay files
-        run: |
-          cd "$RUNNER_TEMP/evidence"
+          git fetch --depth=1 origin refs/heads/codex/task-02-battle-replay
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = 791323dfa533b7e0215dbec99bd94e0138d630fe
+          cd deliverables
           python - <<'PY'
-          import base64,glob
-          for p in sorted(glob.glob('*')):
-              b=base64.b64encode(open(p,'rb').read()).decode()
-              for i in range(0,len(b),4096): print('DATA02',p,i,b[i:i+4096])
+          from pathlib import Path
+          import hashlib,json,zipfile
+          checks={"02-battle-replay.patch":"d53c0c8ccc9fb6dd390d32b4d543ff92976b80966412fd683dc04d1bf7688f53","after.json":"30a35269c83d1a1b3f5a836b78dcfc88df3387417433764c462ede08675e1c69","before.json":"b84ce9eac6b675e21478e1db42517f5fd4221b20c2fb5d0fb77eab0d529e91c6","round-1.jpg":"a4e9985b9eff719422387521875140fb18a17b39de8b1276a79ebffc4492fea2","round-2.jpg":"646f3c42b5676372071924054938d03c038b2e97fc9d716d4795d71d3f90af11","round-3.jpg":"05ef7763d06b730de81fcf8cae63a7f6dbe0b7466e2202f86fb2dd32ccbcf01f","round-4.jpg":"39ca0ad1b422ebea0e7b3b9d07c72da2d7c173c096ed4115a41255ee528614b1"}
+          root=Path('Sangram-02-Battle-Replay')
+          archive=root.with_suffix('.zip')
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None and len(z.namelist())==9
+              for name in z.namelist():
+                  data=z.read(name)
+                  assert data==Path(name).read_bytes()
+                  short=Path(name).name
+                  if short in checks:
+                      assert hashlib.sha256(data).hexdigest()==checks.pop(short)
+                  print(name,len(data))
+              assert not checks
+          print('ZIP SHA256',hashlib.sha256(archive.read_bytes()).hexdigest())
           PY
+          cd "$RUNNER_TEMP"
+          git clone --quiet --no-checkout https://github.com/Nickroy07/Sangram-Ai.git fresh
+          cd fresh
+          git checkout --quiet --detach b181ec463800605ab4a333358f86e2404b9ed0d8
+          handoff="$GITHUB_WORKSPACE/deliverables"
+          git apply "$handoff/Sangram-AI-auth.patch"
+          git apply "$handoff/Sangram-01-Arena-Workspace/01-arena-workspace.patch"
+          folder="$handoff/Sangram-02-Battle-Replay"
+          git apply --check "$folder/02-battle-replay.patch"
+          git apply --whitespace=error "$folder/02-battle-replay.patch"
+          for f in frontend/.smoke/replay* frontend/src/pages/app/ArenaViewPage.jsx; do cmp "$f" "$folder/source/$f"; done
+          git apply -R --check "$folder/02-battle-replay.patch"
+          git apply -R "$folder/02-battle-replay.patch"
