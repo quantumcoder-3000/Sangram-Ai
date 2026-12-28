@@ -1,0 +1,45 @@
+diff --git a/frontend/src/pages/auth/VerifyEmailPage.jsx b/frontend/src/pages/auth/VerifyEmailPage.jsx
+--- a/frontend/src/pages/auth/VerifyEmailPage.jsx
++++ b/frontend/src/pages/auth/VerifyEmailPage.jsx
+@@ -1,5 +1,5 @@
+ import React, { useState } from 'react';
+-import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
++import { Link, useLocation, Navigate } from 'react-router-dom';
+ import { useAuth } from '../../context/AuthContext';
+ import { Input } from '../../components/common/Input';
+ import { useToast } from '../../context/ToastContext';
+@@ -17,7 +17,7 @@
+   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState('');
+   const { showToast } = useToast();
+-  const navigate = useNavigate();
++  const [justVerified, setJustVerified] = useState(false);
+ 
+   const handleVerify = async (e) => {
+     e.preventDefault();
+@@ -30,10 +30,9 @@
+         setError('Email not verified. Check your code and try again.');
+         return;
+       }
+-      const verifiedProfile = { ...user, email_verified: true };
+-      setUser(verifiedProfile);
+-      const next = workspaceStep(verifiedProfile, intent);
+-      navigate(next.to, { replace: true, state: { ...next.state, justVerified: true } });
++      // Let the single redirect below carry the draft and the success notice together.
++      setJustVerified(true);
++      setUser({ ...user, email_verified: true });
+     } catch (err) {
+       setError(err.message);
+     } finally {
+@@ -58,7 +57,10 @@
+   if (authLoading) return <p role="status">Loading your account…</p>;
+   if (!user || user.email_verified === true) {
+     const next = workspaceStep(user, intent);
+-    return <Navigate to={next.to} replace state={next.state} />;
++    const nextState = justVerified && next.to === '/onboarding'
++      ? { ...next.state, justVerified: true }
++      : next.state;
++    return <Navigate to={next.to} replace state={nextState} />;
+   }
+ 
+   return (

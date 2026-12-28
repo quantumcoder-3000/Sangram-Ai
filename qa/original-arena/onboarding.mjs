@@ -81,7 +81,7 @@ export async function journey({go,wait,execute,click,command,session,checkLayout
   await type('form input[type=text]','Example')
   await type('form input[type=email]','test@example.org')
   for (const i of [0,1]) await type('form input[type=password]','FixtureOnly!2026',i)
-  await click('.checkbox-label')
+  await click('.checkbox-label input[type=checkbox]')
   await click(submit)
   await route('/auth/verify-email',code)
   await type(code,'11111')

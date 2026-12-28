@@ -4,6 +4,8 @@ on:
     branches: [codex/qa-original-arena]
     paths:
       - 'qa/original-arena/*.mjs'
+      - 'deliverables/Sangram-06-Verification-Return/06-verification-return.patch'
+      - 'deliverables/Sangram-06-Verification-Return/preview/**'
       - '.github/workflows/original-arena.yml'
 permissions:
   contents: read
@@ -15,7 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: qa/original-arena
+          sparse-checkout: |
+            qa/original-arena
+            deliverables/Sangram-06-Verification-Return
       - uses: actions/checkout@v4
         with:
           repository: Nickroy07/Sangram-Ai
@@ -25,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Apply only the verification return patch
+        working-directory: source
+        run: |
+          git apply --check ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
+          git apply ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
+          test "$(git diff --name-only)" = frontend/src/pages/auth/VerifyEmailPage.jsx
       - name: Install locked frontend and build original application
         working-directory: source/frontend
         run: |
@@ -48,4 +58,5 @@ jobs:
         working-directory: source
         run: |
           test "$(git rev-parse HEAD)" = 82890c496e8f75a42ed4f0af98a404ec2804801a
+          git apply -R ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           git diff --exit-code HEAD --
