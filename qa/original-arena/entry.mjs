@@ -72,6 +72,7 @@ async function wait(label,expression) {
   throw Error(label+' failed at '+await execute('return location.pathname'))
 }
 async function click(selector) {
+  await execute("document.querySelector(arguments[0]).scrollIntoView({block:'center',behavior:'instant'})",selector)
   const el = await command(session+'/element',{using:'css selector',value:selector})
   await command(session+'/element/'+el['element-6066-11e4-a52e-4f735466cecf']+'/click',{})
 }
@@ -99,6 +100,7 @@ try {
   for (const [width,height] of [[320,640],[390,844],[768,1024],[1024,768],[1440,900]]) {
     await command(session+'/goog/cdp/execute',{cmd:'Emulation.setDeviceMetricsOverride',
       params:{width,height,deviceScaleFactor:1,mobile:false}})
+    console.log('Checking',width,height)
     signedIn=false
     hold=true
     const reads = profileReads
@@ -110,10 +112,10 @@ try {
     assert.ok(await entry(),'original sign-in and Arena headline missing at '+width)
     await checkLayout(width)
     await click('.studio-entry-header a.studio-secondary')
-    await wait('home action', "location.pathname==='/home' && document.querySelector('a.studio-primary')?.innerText.trim().toLowerCase()==='start a debate'")
+    await wait('home action', "location.pathname==='/home' && document.querySelector('.studio-hero-copy a.studio-primary')?.innerText.trim().toLowerCase()==='start a debate'")
     assert.equal(await entry(),false,'negative control accepted the marketing page as sign-in')
-    assert.equal(await execute("return document.querySelector('a.studio-primary').pathname"),'/app/arena/new')
-    await click('a.studio-primary')
+    assert.equal(await execute("return document.querySelector('.studio-hero-copy a.studio-primary').pathname"),'/app/arena/new')
+    await click('.studio-hero-copy a.studio-primary')
     await wait('signed-out redirect',"location.pathname==='/auth/login' && document.querySelector('form input[type=email]')")
     assert.ok(await entry())
     signedIn=true
@@ -127,6 +129,9 @@ try {
     await wait('two model choices',"document.querySelectorAll('.aw-model select').length===4 && document.querySelector('.aw-primary')?.disabled===false")
     assert.deepEqual(await execute("return ['#prompt-input','#context-input','#debate-model-a','#debate-model-b'].map(s=>document.querySelector(s).value)"),
       ['Should we plant trees?','Test garden','gemma','nemotron_lightning'])
+    await click('.aw-swap')
+    assert.deepEqual(await execute("return ['#debate-model-a','#debate-model-b','#debate-lens-a','#debate-lens-b','#prompt-input'].map(s=>document.querySelector(s).value)"),
+      ['nemotron_lightning','gemma','two','one','Should we plant trees?'])
     if(width<=900) {
       await click('#dashboard-menu-toggle')
       await wait('drawer focus',"document.activeElement.id==='dashboard-close-menu'")
