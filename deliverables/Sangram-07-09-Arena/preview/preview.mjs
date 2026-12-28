@@ -17,7 +17,7 @@ const models = [
 
 export function createPreview({retryOnce=false}={}) {
   let user=null, retry=retryOnce
-  const calls=[]
+  const calls=[], pageRequests=[], faults=new Set()
   const ids=new Map(), battles=new Map(), failures=[], attempts=[]
   function sample(id) {
     const record=fixture(id)
@@ -28,7 +28,7 @@ export function createPreview({retryOnce=false}={}) {
     record.completed.messages.forEach(m=>{m.modelName='Example '+m.speaker})
     return record
   }
-  function reset() { user=null; retry=retryOnce; calls.length=0; ids.clear(); battles.clear(); failures.length=0; attempts.length=0 }
+  function reset() { user=null; retry=retryOnce; calls.length=0; pageRequests.length=0; faults.clear(); ids.clear(); battles.clear(); failures.length=0; attempts.length=0 }
   const server = createServer(async (req,res)=>{
     const host='127.0.0.1:'+server.address().port
     const origin='http://'+host
@@ -39,7 +39,7 @@ export function createPreview({retryOnce=false}={}) {
     res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; form-action 'self'")
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin)) return deny()
     try {
-      const {pathname:path}=new URL(req.url,origin)
+      const {pathname:path,searchParams}=new URL(req.url,origin)
       if(req.method==='GET'){
         if(path==='/task-6'){
           reset()
@@ -49,6 +49,31 @@ export function createPreview({retryOnce=false}={}) {
           reset()
           user={id:'demo',name:'Example',email_verified:true,onboarding_completed:true,tier:'free',preferences:{}}
           return res.writeHead(302,{Location:'/app/arena/new?q=Should+Luma+open+a+library%3F&context=Local+simulation+only'}).end()
+        }
+        if(path==='/task-8'){
+          reset()
+          user={id:'demo',name:'Example',email_verified:true,onboarding_completed:true,tier:'free',preferences:{}}
+          for(let n=1;n<=53;n++){
+            const id='sample-'+(1000+n)
+            const item=sample(id)
+            item.finished=true
+            item.completed.question='Simulated · '+(n===1?'Courtyard archive':'Library discussion '+n)
+            battles.set(id,item)
+          }
+          return res.writeHead(302,{Location:'/app/history'}).end()
+        }
+        function pageOf(rows) {
+          const page=Number(searchParams.get('page')||1), size=Number(searchParams.get('page_size')||20)
+          const key=path+':'+page
+          if(size!==5) pageRequests.push(key)
+          if(faults.delete(key)) return json({message:'Page interrupted'},503)
+          return json({items:rows.slice((page-1)*size,page*size),page,page_size:size,total:rows.length,has_more:page*size<rows.length})
+        }
+        if(path==='/api/battles' && user?.onboarding_completed){
+          return pageOf([...battles.entries()].reverse().map(([id,b])=>({
+            id,title:b.completed.question,models:['Example A','Example B'],date:'2026-12-28',
+            status:b.finished?'completed':'running',summary:b.finished?'Fictional library and garden example':''
+          })))
         }
         const match=path.match(/^\/api\/battles\/(sample-\d+)(\/events)?$/)
         if(user?.onboarding_completed && match && battles.has(match[1])){
@@ -115,7 +140,7 @@ export function createPreview({retryOnce=false}={}) {
       }
     } catch { return res.writeHead(404).end() }
   })
-  return {server,reset,calls,failures,attempts,battles}
+  return {server,reset,calls,failures,attempts,battles,pageRequests,faults}
 }
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){

@@ -33,4 +33,31 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout}
     assert.equal(await execute("return document.querySelectorAll('.debate-round-box').length"),2)
   }
   console.log('PASS Task 7',width,'403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds')
+
+  await go('/app/history')
+  await wait('created battle in history',"document.querySelector('.history-item-title a')?.pathname==='/app/arena/sample-1'")
+  await go('/task-8')
+  await wait('first history page',"document.querySelectorAll('.history-row-item').length===50")
+  preview.faults.add('/api/battles:2')
+  async function search(selector,value) {
+    await execute("const el=document.querySelector(arguments[0]);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,arguments[1]);el.dispatchEvent(new Event('input',{bubbles:true}))",selector,value)
+  }
+  const filter='.history-page-view input'
+  await search(filter,'COURTYARD')
+  await wait('history retry',"document.querySelector('.history-clean-list [role=alert]')")
+  assert.equal(await execute("return Boolean(document.querySelector('.history-clean-list .empty-panel'))"),false)
+  await click('.history-clean-list > button')
+  await wait('older match',"document.querySelector('.history-item-title a')?.pathname==='/app/arena/sample-1001'")
+  assert.deepEqual(preview.pageRequests,['/api/battles:1','/api/battles:2','/api/battles:2'])
+  await click('.tag-filter-pills button:last-child')
+  await wait('failed filter',"document.querySelector('.history-clean-list .empty-panel')")
+  await click('.tag-filter-pills button:first-child')
+  await search(filter,'')
+  await wait('all history records',"document.querySelectorAll('.history-row-item').length===53")
+  await search(filter,'courtyard')
+  await wait('only archived battle',"document.querySelectorAll('.history-row-item').length===1")
+  await click('.history-item-title a')
+  await wait('reopened history',"document.querySelector('.war-room-heading')?.textContent.includes('Courtyard archive')")
+  assert.equal(preview.attempts.length,0)
+  console.log('PASS Task 8',width,'53 rows, page two retry, case-insensitive search, status and reopen, zero starts')
 }

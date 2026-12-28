@@ -1,0 +1,161 @@
+diff --git a/frontend/src/pages/app/usePagedRecords.js b/frontend/src/pages/app/usePagedRecords.js
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/usePagedRecords.js
+@@ -0,0 +1,44 @@
++import { useEffect, useState } from 'react';
++
++const initial = { items: [], next: 1, loading: true, error: '' };
++
++// Keep the first page fast. Search filters also need records beyond that page.
++// Fetch serially so responses cannot reorder the visible list.
++export function usePagedRecords(fetchPage, searching) {
++  const [state, setState] = useState(initial);
++  const { items, next, loading, error } = state;
++  function more() {
++    setState(old => old.loading || !old.next ? old : { ...old, loading: true, error: '' });
++  }
++  useEffect(() => {
++    if (searching && !error && !loading && next) more();
++  }, [searching, error, loading, next]);
++
++  useEffect(() => {
++    if (!loading || !next) return;
++    let active = true;
++    async function request() {
++      try {
++        const result = await fetchPage(next, 50);
++        if (!active) return;
++        if (!Array.isArray(result?.items) || (result.page != null && result.page !== next))
++          throw new Error('Unexpected page');
++        const merged = new Map(items.map(row => [row.id, row]));
++        for (const row of result.items) {
++          if (!row?.id) throw new Error('Missing record ID');
++          merged.set(row.id, row);
++        }
++        const size = result.page_size ?? result.pageSize ?? 50;
++        const hasMore = result.has_more ?? result.hasMore ?? (next * size < result.total);
++        if (hasMore && merged.size === items.length) throw new Error('Page did not advance');
++        setState({ items: [...merged.values()], next: hasMore ? next + 1 : null, loading: false, error: '' });
++      } catch {
++        if (active) setState(old => ({ ...old, loading: false, error: 'Could not load this page.' }));
++      }
++    }
++    request();
++    return () => { active = false; };
++  }, [fetchPage, next, loading, items]);
++
++  return { items, loading, error, more, hasMore: Boolean(next), reset: () => setState(initial) };
++}
+diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/HistoryPage.jsx
+--- a/frontend/src/pages/app/HistoryPage.jsx
++++ b/frontend/src/pages/app/HistoryPage.jsx
+@@ -1,25 +1,15 @@
+-import React, { useState, useEffect } from 'react';
++import React, { useState } from 'react';
++import { usePagedRecords } from './usePagedRecords';
+ import { Link } from 'react-router-dom';
+ import { battlesApi } from '../../services/api';
+ import { Button } from '../../components/common/Button';
+ 
+ export const HistoryPage = () => {
+-  const [battles, setBattles] = useState([]);
+   const [search, setSearch] = useState('');
+   const [selectedStatus, setSelectedStatus] = useState('All');
+-  const [loading, setLoading] = useState(true);
+-  const [error, setError] = useState('');
+-
+-  useEffect(() => {
+-    const fetchHistory = async () => {
+-      try {
+-        const response = await battlesApi.history();
+-        setBattles(response.items || []);
+-      } catch (err) { setError(err.message); }
+-      finally { setLoading(false); }
+-    };
+-    fetchHistory();
+-  }, []);
++  const term = search.trim().toLowerCase();
++  const { items: battles, loading, error, more, hasMore } =
++    usePagedRecords(battlesApi.history, Boolean(term) || selectedStatus !== 'All');
+ 
+   const statuses = [
+     { id: 'All', label: 'All battles' },
+@@ -30,7 +20,7 @@
+   ];
+ 
+   const filtered = battles.filter(b => {
+-    const matchesSearch = `${b.title || ''} ${b.summary || ''} ${(b.models || []).join(' ')}`.toLowerCase().includes(search.toLowerCase());
++    const matchesSearch = `${b.title || ''} ${b.summary || ''} ${(b.models || []).join(' ')}`.toLowerCase().includes(term);
+     const matchesStatus = selectedStatus === 'All' || b.status === selectedStatus;
+     return matchesSearch && matchesStatus;
+   });
+@@ -42,9 +32,7 @@
+           <h1 className="page-title">Battle History & Logs</h1>
+           <p className="page-sub">Review past multi-model dialectic sessions and synthesis records.</p>
+         </div>
+-        <Link to="/app/arena">
+-          <Button variant="primary" icon="⚔">New Battle</Button>
+-        </Link>
++        <Link className="btn btn-primary" to="/app/arena">⚔ New Battle</Link>
+       </div>
+ 
+       {/* Filter and Search Bar */}
+@@ -53,6 +41,7 @@
+           <input
+             type="text"
+             className="clean-input"
++            aria-label="Search battle history"
+             placeholder="Search battles by dilemma topic, model, or keyword..."
+             value={search}
+             onChange={(e) => setSearch(e.target.value)}
+@@ -62,6 +51,7 @@
+           {statuses.map(({ id, label }) => (
+             <button
+               key={id}
++              aria-pressed={selectedStatus === id}
+               type="button"
+               className={`tag-pill-btn ${selectedStatus === id ? 'active' : ''}`}
+               onClick={() => setSelectedStatus(id)}
+@@ -74,9 +64,9 @@
+ 
+       {/* Clean History List */}
+       <div className="history-clean-list mt-6">
+-        {loading ? <p className="text-muted">Loading your battle history…</p> : error ? <p className="auth-alert error-alert" role="alert">{error}</p> : filtered.length === 0 ? (
++        {!hasMore && filtered.length === 0 ? (
+           <div className="empty-panel text-center py-8">
+-            <p className="text-muted">No battle logs match your search.</p>
++            <p className="text-muted">{battles.length ? 'No battles match these filters.' : 'No battles yet.'}</p>
+           </div>
+         ) : (
+           filtered.map((b) => (
+@@ -97,21 +87,24 @@
+                 </div>
+ 
+                 <h3 className="history-item-title">
+-                  <Link to={`/app/arena/${b.id}`}>{b.title}</Link>
++                  <Link to={`/app/arena/${encodeURIComponent(b.id)}`}>{b.title}</Link>
+                 </h3>
+                 <p className="history-item-summary">{b.summary}</p>
+               </div>
+ 
+               <div className="history-row-actions">
+-                <Link to={`/app/arena/${b.id}`}>
+-                  <Button variant="outline" size="sm">
+-                    Open Battle →
+-                  </Button>
++                <Link className="btn btn-outline btn-sm" to={`/app/arena/${encodeURIComponent(b.id)}`}>
++                  Open Battle →
+                 </Link>
+               </div>
+             </div>
+           ))
+         )}
++        {loading && <p role="status" className="text-muted">Loading battle history…</p>}
++        {error && <p className="auth-alert error-alert" role="alert">{error} Your current results may be incomplete.</p>}
++        {hasMore && !loading && <Button variant="outline" onClick={more}>
++          {error ? 'Retry history' : 'Load more battles'}
++        </Button>}
+       </div>
+     </div>
+   );
