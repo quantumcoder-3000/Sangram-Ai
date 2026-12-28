@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 
-export async function exercise({go,wait,execute,click,preview,width,checkLayout}) {
+export async function exercise({go,wait,execute,click,preview,width,checkLayout,capture}) {
   await go('/task-7')
   await wait('example draft',"document.querySelector('.aw-primary')?.disabled===false")
+  await capture('arena')
   const start=()=>click('button.aw-primary')
   const expected=['Live debates are paused','Check your battle','Free beta limit reached','Start not confirmed']
   preview.failures.push(403,422,429,503)
@@ -20,6 +21,7 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout}
   }
   await start()
   await wait('recommendation',"document.querySelector('.verdict-text-box p')?.textContent.includes('courtyard garden')")
+  await capture('result')
   const [a,b,c,d,e]=preview.attempts
   assert.equal(preview.attempts.length,5)
   assert.ok(a && c && a!==c)
@@ -38,6 +40,7 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout}
   await wait('created battle in history',"document.querySelector('.history-item-title a')?.pathname==='/app/arena/sample-1'")
   await go('/task-8')
   await wait('first history page',"document.querySelectorAll('.history-row-item').length===50")
+  await capture('history')
   preview.faults.add('/api/battles:2')
   async function search(selector,value) {
     await execute("const el=document.querySelector(arguments[0]);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,arguments[1]);el.dispatchEvent(new Event('input',{bubbles:true}))",selector,value)
@@ -71,6 +74,7 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout}
   assert.equal(preview.attempts.length,0)
   await go('/task-9')
   await wait('first saved page',"document.querySelectorAll('.saved-item-box').length===50")
+  await capture('saved')
   // Every sample answer mentions a courtyard. Only the oldest title includes "archive".
   await search('.saved-answers-view input','Courtyard archive')
   await wait('saved page two',"document.querySelector('.saved-item-title')?.textContent.includes('Courtyard archive')")

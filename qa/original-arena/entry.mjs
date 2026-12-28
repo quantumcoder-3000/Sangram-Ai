@@ -120,7 +120,13 @@ try {
       await onboarding.journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture,manual})
       if (manual) {
         const { exercise } = await import('./workspace.mjs')
-        await exercise({go,wait,execute,click,preview,width,checkLayout})
+        async function capture(label) {
+          if (![390,1440].includes(width)) return
+          await sleep(380)
+          const {data}=await command(session+'/goog/cdp/execute',{cmd:'Page.captureScreenshot',params:{format:'jpeg',quality:74}})
+          for (const part of data.match(/.{1,6000}/g)) console.log('FRAME',label+width,part)
+        }
+        await exercise({go,wait,execute,click,preview,width,checkLayout,capture})
       }
       continue
     }
