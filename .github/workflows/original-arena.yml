@@ -1,0 +1,48 @@
+name: Original Arena regression
+on:
+  push:
+    branches: [codex/qa-original-arena]
+    paths:
+      - 'qa/original-arena/entry.mjs'
+      - '.github/workflows/original-arena.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: qa/original-arena
+      - uses: actions/checkout@v4
+        with:
+          repository: Nickroy07/Sangram-Ai
+          ref: 82890c496e8f75a42ed4f0af98a404ec2804801a
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked frontend and build original application
+        working-directory: source/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Original entry and Arena
+        working-directory: source/frontend
+        run: node ../../qa/original-arena/entry.mjs
+      - name: Independent replay
+        if: ${{ !cancelled() }}
+        working-directory: source/frontend
+        env:
+          REPLAY_OUT: ${{ runner.temp }}/replay
+        run: node .smoke/replay.test.mjs
+      - name: Check source integrity
+        if: ${{ !cancelled() }}
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = 82890c496e8f75a42ed4f0af98a404ec2804801a
+          git diff --exit-code HEAD --
