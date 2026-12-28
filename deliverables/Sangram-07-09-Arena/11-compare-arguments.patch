@@ -1,0 +1,216 @@
+diff --git a/frontend/src/pages/app/ArenaViewPage.jsx b/frontend/src/pages/app/ArenaViewPage.jsx
+--- a/frontend/src/pages/app/ArenaViewPage.jsx
++++ b/frontend/src/pages/app/ArenaViewPage.jsx
+@@ -3,7 +3,8 @@
+ import { battlesApi, savedApi, subscribeBattle } from '../../services/api'
+ import { useToast } from '../../context/ToastContext'
+ import { Button } from '../../components/common/Button'
+ import { StudioIcon } from '../../components/ArenaStudio'
++import { ArgumentComparison, roundLabels } from './ArgumentComparison'
+ 
+ export const ArenaViewPage = () => {
+   const { id } = useParams()
+@@ -18,7 +19,27 @@
+   const [liveRound, setLiveRound] = useState(1)
+   const [selectedRound, setSelectedRound] = useState(null)
+   const [saved, setSaved] = useState(false)
+   const [saving, setSaving] = useState(false)
++  const transcript = React.useRef(null)
++  const previousControl = React.useRef(null)
++  const [canReturn, setCanReturn] = useState(false)
++
++  function reviewRound(number, control) {
++    previousControl.current = control
++    setCanReturn(true)
++    setSelectedRound(number)
++    transcript.current.open = true
++    const button = transcript.current.querySelectorAll('.stage-step-btn')[number - 1]
++    button.focus({ preventScroll: true })
++    button.scrollIntoView({ block: 'center', behavior: 'instant' })
++  }
++
++  function returnToComparison() {
++    const control = previousControl.current
++    const target = control?.isConnected ? control : document.querySelector('.compare-toggle')
++    target?.focus({ preventScroll: true })
++    target?.scrollIntoView({ block: 'center', behavior: 'instant' })
++  }
+ 
+   useEffect(() => {
+     let active = true
+@@ -158,10 +179,11 @@
+         </div>
+       </section>}
+-    <details key={running ? 'progress' : 'review'} open={running || selectedRound !== null} className="mt-6">
++    {!running && <ArgumentComparison battle={battle} onReview={reviewRound}/>}
++    <details ref={transcript} key={running ? 'progress' : 'review'} open={running || selectedRound !== null} className="mt-6">
+       <summary style={{cursor: 'pointer', paddingBlock: '1rem'}}>{running ? 'Debate in progress' : 'Review the arguments and challenges'}</summary>
+     <div className="studio-round-toolbar">
+       <nav className="stage-nav-pillbox" aria-label="Debate rounds">
+-        {['Opening', 'Counterarguments', 'Rebuttals', 'Final positions'].map((label, index) => (
++        {roundLabels.map((label, index) => (
+           <button key={label} type="button" aria-pressed={round === index + 1} data-live={running && liveRound === index + 1} className={`stage-step-btn ${round === index + 1 ? 'active' : ''}`} onClick={() => setSelectedRound(index + 1)}>
+             {index + 1}. {label}
+           </button>
+@@ -188,6 +210,9 @@
+           </article>)}
+         </div>
+       </section>
+-    </details>
++      {!running && canReturn && <button className="compare-return" type="button" onClick={returnToComparison}>
++        <StudioIcon name="arrow" size={16}/>Back to comparison
++      </button>}
++    </details>
+   </div>
+ }
+diff --git a/frontend/src/pages/app/ArgumentComparison.jsx b/frontend/src/pages/app/ArgumentComparison.jsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/ArgumentComparison.jsx
+@@ -0,0 +1,79 @@
++import React, { useState } from 'react'
++import { StudioIcon } from '../../components/ArenaStudio'
++import './argumentComparison.css'
++
++export const roundLabels = ['Opening', 'Counterarguments', 'Rebuttals', 'Final positions']
++const sides = ['A', 'B']
++
++// Attribute statements by the recorded speaker, never by arrival order.
++function Position({ side, replies, fallback }) {
++  const name = replies.find(m => m.modelName)?.modelName || fallback || 'Speaker ' + side
++  return <article className="position" data-side={side}>
++    <h4><span>{side}</span>{name}</h4>
++    {!replies.length && <p className="position-missing">No reply recorded.</p>}
++    {replies.map(m => <Statement key={m.id} message={m}/>)}
++  </article>
++}
++
++function Statement({ message }) {
++  const [full, setFull] = useState(false)
++  const text = message.text || ''
++  const long = text.length > 260 || text.split('\n', 6).length > 5
++  const sample = long && !full ? text.slice(0, 260).replace(/[\uD800-\uDBFF]$/, '').split('\n').slice(0, 5).join('\n') : text
++  return <div data-source-id={message.id}>
++    <p>{sample}{long && !full && '…'}</p>
++    {long && <button type="button" aria-expanded={full} onClick={() => setFull(!full)}>
++      {full ? 'Show less' : 'Read full reply'}
++    </button>}
++  </div>
++}
++
++export function ArgumentComparison({ battle, onReview }) {
++  const [all, setAll] = useState(false)
++  const [focus, setFocus] = useState('Both')
++  const usable = battle.messages.filter(m => typeof m.text === 'string' && m.text.trim())
++  const identified = usable.filter(m => sides.includes(m.speaker) &&
++    Number.isInteger(m.round) && m.round >= 1 && m.round <= roundLabels.length)
++  const single = all && focus !== 'Both'
++  const shown = single ? [focus] : sides
++
++  return <section className="argument-comparison" aria-labelledby="compare-heading">
++    <div className="compare-heading">
++      <h2 id="compare-heading">{all ? 'Compare arguments' : 'Final positions'}</h2>
++      <button type="button" className="compare-toggle" aria-expanded={all}
++        aria-controls="compare-rounds" onClick={() => setAll(!all)}>
++        {all ? 'Final only' : 'All rounds'}<StudioIcon name="chevron" size={16}/>
++      </button>
++    </div>
++    {all && <div role="group" aria-label="Show arguments from" className="compare-filter">
++      {['Both', ...sides].map(side => <button type="button" key={side} data-choice={side}
++        aria-pressed={focus === side} onClick={() => setFocus(side)}>
++        {side === 'Both' ? 'Both sides' : 'Side ' + side}
++      </button>)}
++    </div>}
++    <p className="aw-sr" role="status">{all ? 'All four rounds' : 'Final positions'} · {single ? 'Side ' + focus : 'Both sides'}</p>
++    {identified.length !== usable.length && <p className="position-missing">
++      Some replies lack a recognized side or round. Check the transcript for details.
++    </p>}
++    <div id="compare-rounds">
++      {roundLabels.map((label, i) => {
++        const number = i + 1
++        if (!all && number !== roundLabels.length) return null
++        return <section className="compare-round" key={number} aria-label={'Round ' + number + ', ' + label}>
++          {all && <div className="compare-stage">
++            <h3><span>{number}</span>{label}</h3>
++            <button type="button" aria-label={'Open round ' + number + ' in transcript'}
++              onClick={event => onReview(number, event.currentTarget)}>
++              View round <StudioIcon name="arrow" size={15}/>
++            </button>
++          </div>}
++          <div className="compare-pair" data-single={single}>
++            {shown.map(side => <Position key={side} side={side}
++              fallback={battle.fighters.find(f => f.speaker === side)?.name}
++              replies={identified.filter(m => m.round === number && m.speaker === side)}/>)}
++          </div>
++        </section>
++      })}
++    </div>
++  </section>
++}
+diff --git a/frontend/src/pages/app/argumentComparison.css b/frontend/src/pages/app/argumentComparison.css
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/argumentComparison.css
+@@ -0,0 +1,62 @@
++.studio-battle .argument-comparison {
++  margin-top:24px; min-width:0; color:var(--aw-text); overflow-wrap:anywhere;
++}
++.argument-comparison :is(.compare-heading,.compare-stage,.compare-stage h3,.position h4,button),
++.studio-battle .compare-return {
++  display:flex; align-items:center; gap:8px;
++}
++.argument-comparison :is(.compare-heading,.compare-stage) { justify-content:space-between; flex-wrap:wrap }
++.argument-comparison .compare-heading { margin-bottom:12px }
++.argument-comparison h2 { margin:0; font-size:20px; font-weight:600; letter-spacing:-.025em; line-height:1.3 }
++.argument-comparison button,.studio-battle .compare-return {
++  background:transparent; color:var(--aw-mint); padding:0 6px; margin:0; min-height:44px; cursor:pointer;
++  font:500 14px/1.4 "Segoe UI",Arial,sans-serif; border:0; border-radius:9px; justify-content:center;
++}
++.argument-comparison button:hover,.studio-battle .compare-return:hover { color:white; background:#25292c }
++.argument-comparison .compare-toggle { padding-inline:14px; color:#e0e3e8; border:1px solid #42454a; border-radius:12px }
++.argument-comparison .compare-toggle[aria-expanded=true] svg { transform:rotate(180deg) }
++.argument-comparison .compare-filter { display:flex; width:fit-content; max-width:100%; gap:4px; padding:4px; background:#0e1012; border:1px solid #303337; border-radius:14px }
++.argument-comparison .compare-filter button { flex:1 0 auto; padding:0 clamp(10px,2vw,20px); color:var(--aw-muted) }
++.argument-comparison .compare-filter [aria-pressed=true] { background:#292d31; color:white; box-shadow:inset 0 0 0 1px #42474e }
++.argument-comparison [data-choice=A][aria-pressed=true] { color:var(--aw-mint) }
++.argument-comparison [data-choice=B][aria-pressed=true] { color:#cfbbff }
++.argument-comparison .compare-stage { margin:16px 0 8px }
++.argument-comparison .compare-stage h3 { font:600 16px/1.35 "Segoe UI",Arial,sans-serif; letter-spacing:-.01em; margin:0 }
++.argument-comparison :is(.position h4,.compare-stage h3) span {
++  display:grid; place-items:center; flex-shrink:0; width:26px; height:26px;
++  border-radius:8px; color:var(--aw-muted); font-size:13px; font-variant-numeric:tabular-nums; background:#292b30;
++}
++.argument-comparison .compare-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
++.argument-comparison .compare-pair[data-single=true] { grid-template-columns:minmax(0,1fr) }
++.argument-comparison .position {
++  --side-color:#80e5d4; --side-bg:#1d3b38;
++  padding:20px; background:linear-gradient(115deg,#72e6d409,transparent 78%),var(--aw-panel);
++  border:1px solid #334542; border-radius:16px; min-width:0;
++}
++.argument-comparison .position[data-side=B] {
++  --side-color:#cebaff; --side-bg:#383047;
++  border-color:#40394e; background:linear-gradient(115deg,#b89dfc0b,transparent 78%),var(--aw-panel);
++}
++.argument-comparison .position h4 { font:600 15px/1.4 "Segoe UI",Arial,sans-serif; color:var(--side-color); margin:0 0 12px }
++.argument-comparison .position h4 span { background:var(--side-bg); color:inherit }
++.argument-comparison .position p { line-height:1.6; font-size:16px; color:#e3e5e8; white-space:pre-wrap; margin:0 }
++.argument-comparison .position [data-source-id]+[data-source-id] { border-top:1px solid var(--aw-line); margin-top:12px; padding-top:12px }
++.argument-comparison .position button { color:var(--side-color); margin:6px 0 -8px -6px }
++.argument-comparison p.position-missing { color:var(--aw-muted); font-size:14px }
++.studio-battle .compare-return { margin-bottom:8px }
++.studio-battle .compare-return svg { transform:rotate(180deg) }
++.studio-battle .stage-step-btn { min-height:44px }
++.studio-battle .debate-round-box :is(.round-box-header,.speaker-identity) { flex-wrap:wrap; min-width:0 }
++.studio-battle .debate-round-box .speaker-role-tag { white-space:normal }
++@media(max-width:700px) {
++  .argument-comparison .compare-pair { grid-template-columns:minmax(0,1fr); gap:10px }
++  .argument-comparison .position { padding:16px }
++  .argument-comparison .position h4 { margin-bottom:8px }
++  .argument-comparison .compare-filter { width:100% }
++  .argument-comparison .compare-toggle { padding:0 10px }
++  .argument-comparison h2 { font-size:18px }
++  .argument-comparison .compare-stage h3 { font-size:15px }
++  .argument-comparison .compare-stage button { font-size:13px; gap:3px; padding:0 3px }
++  .studio-battle .stage-nav-pillbox { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
++  .studio-battle .stage-step-btn { padding:6px 3px; font-size:13px; white-space:normal }
++}
