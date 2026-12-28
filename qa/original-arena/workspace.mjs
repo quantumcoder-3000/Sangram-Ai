@@ -71,7 +71,8 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout}
   assert.equal(preview.attempts.length,0)
   await go('/task-9')
   await wait('first saved page',"document.querySelectorAll('.saved-item-box').length===50")
-  await search('.saved-answers-view input','courtyard')
+  // Every sample answer mentions a courtyard. Only the oldest title includes "archive".
+  await search('.saved-answers-view input','Courtyard archive')
   await wait('saved page two',"document.querySelector('.saved-item-title')?.textContent.includes('Courtyard archive')")
   assert.deepEqual(preview.pageRequests,['/api/saved:1','/api/saved:2'])
   await checkLayout(width)
