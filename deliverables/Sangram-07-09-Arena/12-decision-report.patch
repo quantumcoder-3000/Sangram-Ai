@@ -1,0 +1,255 @@
+diff --git a/frontend/src/pages/app/ArenaViewPage.jsx b/frontend/src/pages/app/ArenaViewPage.jsx
+--- a/frontend/src/pages/app/ArenaViewPage.jsx
++++ b/frontend/src/pages/app/ArenaViewPage.jsx
+@@ -5,6 +5,7 @@
+ import { Button } from '../../components/common/Button'
+ import { StudioIcon } from '../../components/ArenaStudio'
+ import { ArgumentComparison, roundLabels } from './ArgumentComparison'
++import { DecisionReport } from './DecisionReport'
+ 
+ export const ArenaViewPage = () => {
+   const { id } = useParams()
+@@ -174,6 +175,7 @@
+           <div className="verdict-actions-row">
+             <Button variant="primary" className="w-full" onClick={saveToLibrary} loading={saving} disabled={saved || running || !battle.finalAnswer}>{saved ? 'Saved' : 'Save answer'}</Button>
+             <Button variant="outline" className="w-full mt-2" onClick={copyAnswer} disabled={!battle.finalAnswer}>Copy recommendation</Button>
++            <DecisionReport battle={battle}/>
+             {saved && <Link className="review-saved" to="/app/saved">View saved answers →</Link>}
+           </div>
+         </div>
+diff --git a/frontend/src/pages/app/DecisionReport.jsx b/frontend/src/pages/app/DecisionReport.jsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/DecisionReport.jsx
+@@ -0,0 +1,123 @@
++import React, { useLayoutEffect, useRef, useState } from 'react'
++import { createPortal } from 'react-dom'
++import { roundLabels } from './ArgumentComparison'
++import './decisionReport.css'
++
++const sides = ['A', 'B']
++const valid = m => sides.includes(m.speaker) && Number.isInteger(m.round) &&
++  m.round > 0 && m.round <= roundLabels.length
++const hasText = m => typeof m.text === 'string' && m.text.trim().length > 0
++
++function Round({ number, messages, fighters }) {
++  const final = number === roundLabels.length
++  const heading = roundLabels[number - 1]
++  // Let long or multi-message responses flow across pages as ordinary blocks.
++  const long = sides.some(side => {
++    const rows = messages.filter(m => m.speaker === side)
++    return rows.length > 1 || rows.some(m => m.text.length > 360 || m.text.split('\n', 7).length > 6)
++  })
++  return <section className={'dr-round' + (long ? ' dr-long' : '')} data-round={number}>
++    <h3>{!final && <span>0{number}</span>}{heading}</h3>
++    <div className="dr-pair">
++      {sides.map(side => {
++        const replies = messages.filter(m => m.speaker === side)
++        const name = fighters.find(f => f.speaker === side)?.name
++        return <div className="dr-side" key={side} data-side={side}>
++          {(replies.length ? replies : [null]).map((m, index) =>
++            <div key={m?.id ?? index} className="dr-statement">
++              <h4><b>{side}</b><span dir="auto">{m?.modelName || name || 'Side ' + side}</span></h4>
++              {m ? <p dir="auto" data-reply={m.id}>{m.text}</p> :
++                <p className="dr-empty">No reply recorded.</p>}
++            </div>)}
++        </div>
++      })}
++    </div>
++  </section>
++}
++
++function Report({ battle, all }) {
++  const messages = battle.messages.filter(hasText)
++  const unknown = messages.filter(m => !valid(m))
++  const rounds = all ? [4, 1, 2, 3] : [4]
++  const example = battle.source === 'local-mock'
++  return <article className="dr-paper">
++    <header className="dr-brand">
++      <strong>Sangram <span>AI</span></strong>
++      <span>Decision report</span>
++    </header>
++    <div className="dr-caption">{example && <b>Prewritten example</b>}
++      <span>{all ? 'All rounds' : 'Final positions only'}</span>
++    </div>
++    <h2 dir="auto">{battle.question || 'Untitled debate'}</h2>
++    <section className="dr-verdict">
++      <h3>Recommendation</h3>
++      <p dir="auto">{battle.finalAnswer || 'No recommendation recorded.'}</p>
++    </section>
++    {rounds.map(n => <Round key={n} number={n} fighters={battle.fighters}
++      messages={messages.filter(m => valid(m) && m.round === n)}/>)}
++    {unknown.length > 0 && <section className="dr-extra">
++      <h3>Unassigned replies</h3>
++      <p>These replies could not be matched to a side or round.</p>
++      {all && unknown.map((m,i) => <p key={m.id ?? i} data-reply={m.id} dir="auto">{m.text}</p>)}
++    </section>}
++    <footer>Generated from the recorded debate. Verify important claims before acting.</footer>
++  </article>
++}
++
++function Preview({ battle, dismiss }) {
++  const dialog = useRef(null)
++  const [all, setAll] = useState(true)
++  const [error, setError] = useState(false)
++  useLayoutEffect(() => {
++    const el = dialog.current
++    const previous = document.title
++    document.title = 'Sangram AI - Decision Report'
++    el.showModal()
++    return () => {
++      el.close()
++      document.title = previous
++    }
++  }, [])
++
++  function print() {
++    setError(false)
++    try { window.print() } catch { setError(true) }
++  }
++
++  return createPortal(<>
++    <dialog ref={dialog} className="dr-dialog" aria-labelledby="dr-title"
++      onCancel={e => { e.preventDefault(); dismiss() }}>
++      <div className="dr-tools">
++        <div className="dr-bar">
++          <h2 id="dr-title">Decision report</h2>
++          <button className="dr-print" type="button" onClick={print}>Print / PDF</button>
++          <button type="button" aria-label="Close report" className="dr-close" onClick={dismiss}>×</button>
++        </div>
++        <div className="dr-options">
++          <label><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)}/> Include earlier rounds</label>
++          <span>Choose Save as PDF in the print dialog. Turn off browser headers and footers.</span>
++        </div>
++        {error && <p role="alert">Printing is unavailable here. Try opening this page in Chrome or Edge.</p>}
++      </div>
++      <div className="dr-scroll" tabIndex={0} role="region" aria-label="Report preview">
++        <Report battle={battle} all={all}/>
++      </div>
++    </dialog>
++    {/* A modal sits in the fixed top layer. A sibling in normal flow allows real page breaks. */}
++    <div className="dr-output" aria-hidden="true"><Report battle={battle} all={all}/></div>
++  </>, document.body)
++}
++
++export function DecisionReport({ battle }) {
++  const [open, setOpen] = useState(false)
++  if (battle.status !== 'completed') return null
++  return <>
++    <button type="button" className="btn dr-trigger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
++      <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" strokeWidth="1.7" fill="none" aria-hidden="true">
++        <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/>
++      </svg>
++      Decision report
++    </button>
++    {open && <Preview battle={battle} dismiss={() => setOpen(false)}/>}
++  </>
++}
+diff --git a/frontend/src/pages/app/decisionReport.css b/frontend/src/pages/app/decisionReport.css
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/decisionReport.css
+@@ -0,0 +1,103 @@
++.studio-battle .dr-trigger { display:inline-flex; gap:8px; align-items:center; justify-content:center; cursor:pointer }
++.dr-output { display:none }
++.dr-dialog, .dr-dialog *, .dr-output * { box-sizing:border-box }
++.dr-dialog {
++  width:min(900px,96vw); max-width:none; height:94dvh; max-height:none; padding:0; margin:auto;
++  border:1px solid #41464c; border-radius:18px; color:#f5f6f7; color-scheme:dark; background:#17191b;
++  font:14px/1.45 "Segoe UI",Arial,sans-serif; overflow:hidden;
++}
++.dr-dialog[open] { display:flex; flex-direction:column }
++.dr-dialog::backdrop { background:#040708ba }
++.dr-dialog :focus-visible { outline:2px solid #72e6d4; outline-offset:2px }
++.dr-dialog .dr-scroll:focus-visible { outline-offset:-3px }
++.dr-tools { padding:12px 20px 14px; border-bottom:1px solid #373b40 }
++.dr-bar,.dr-options,.dr-options label { display:flex; align-items:center; gap:10px }
++.dr-bar h2 { margin:0 auto 0 0; color:inherit; font:600 19px/1.25 "Segoe UI",Arial,sans-serif; letter-spacing:-.02em }
++.dr-bar button { border:0; border-radius:10px; height:44px; cursor:pointer; font:600 14px "Segoe UI",Arial,sans-serif }
++.dr-bar .dr-print { color:#082822; background:#72e6d4; padding:0 16px; flex-shrink:0 }
++.dr-bar .dr-print:hover { background:#a2f2e6 }
++.dr-bar .dr-close { font:400 25px/1 Arial,sans-serif; color:#e1e4e7; background:transparent; width:44px; flex-shrink:0 }
++.dr-bar .dr-close:hover { background:#34383c }
++.dr-options { flex-wrap:wrap; justify-content:space-between; gap:4px 16px; margin-top:5px }
++.dr-options label { min-height:40px; cursor:pointer }
++.dr-options input { accent-color:#72e6d4; width:18px; height:18px; cursor:pointer }
++.dr-options > span { color:#c0c6ce; font-size:13px }
++.dr-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; padding:24px; background:#292c30 }
++.dr-paper {
++  --ink:#162634; --teal:#00685f; --purple:#58438b;
++  width:100%; margin:0 auto; max-width:780px; padding:44px 52px; color-scheme:light;
++  color:var(--ink); background:#fff; font:15px/1.48 "Segoe UI",Arial,sans-serif; text-align:left;
++  overflow-wrap:anywhere; letter-spacing:normal;
++}
++.dr-paper :is(h2,h3,h4,p,header,footer) {
++  margin:0; padding:0; font:inherit; text-transform:none; letter-spacing:normal; color:inherit;
++}
++.dr-paper p { white-space:pre-wrap; orphans:3; widows:3 }
++.dr-paper .dr-brand,.dr-paper .dr-caption,.dr-paper h4 { display:flex; align-items:center; gap:9px; flex-wrap:wrap }
++.dr-paper .dr-brand { justify-content:space-between; padding-bottom:12px; border-bottom:2px solid var(--ink) }
++.dr-brand strong { font-size:1.45em; font-weight:700; letter-spacing:-.055em }
++.dr-brand strong span { color:var(--teal) }
++.dr-brand > span,.dr-caption,.dr-verdict h3 {
++  font-size:.78em; font-weight:600; letter-spacing:.095em; text-transform:uppercase; color:#506170;
++}
++.dr-paper .dr-caption { margin:22px 0 9px }
++.dr-caption b { color:var(--teal); border-right:1px solid #abb6bc; padding-right:10px }
++.dr-paper h2 { font-size:2.05em; font-weight:700; line-height:1.14; letter-spacing:-.04em; text-wrap:balance }
++.dr-paper .dr-verdict { padding:16px 20px; background:#ebf6f3; border-left:4px solid var(--teal); margin-top:20px }
++.dr-paper .dr-verdict h3 { color:var(--teal); font-size:.8em; letter-spacing:.09em; font-weight:700; margin-bottom:6px; text-transform:uppercase }
++.dr-verdict p { font-size:1.07em; line-height:1.5 }
++.dr-paper .dr-round,.dr-paper .dr-extra { padding:15px 0; border-bottom:1px solid #d2dbe0 }
++.dr-paper .dr-round h3,.dr-extra h3 { margin-bottom:8px; font-weight:650; font-size:1.12em; letter-spacing:-.015em }
++.dr-round h3 span { margin-right:10px; font-size:.8em; font-weight:500; color:#576774; font-variant-numeric:tabular-nums }
++.dr-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px }
++.dr-paper .dr-long .dr-pair { display:block }
++.dr-paper .dr-long .dr-side+.dr-side,.dr-statement+.dr-statement,.dr-extra p+p { margin-top:12px }
++.dr-paper h4 { font-weight:600; font-size:.9em; gap:7px; color:var(--teal); margin-bottom:4px; flex-wrap:nowrap }
++.dr-paper [data-side=B] h4 { color:var(--purple) }
++.dr-paper h4 b { padding:1px 5px; border-radius:5px; border:1px solid currentColor; line-height:1.25; font-size:.88em }
++.dr-paper h4 span { min-width:0 }
++.dr-paper .dr-empty { color:#53616d; font-style:italic }
++.dr-paper footer { text-align:left; margin-top:16px; font-size:.82em; color:#526272 }
++@media screen and (max-width:700px) {
++  .dr-dialog { width:100vw; height:100dvh; border:0; border-radius:0 }
++  .dr-tools { padding:10px 12px }
++  .dr-bar { gap:4px }
++  .dr-bar h2 { font-size:17px }
++  .dr-bar .dr-print { padding:0 10px }
++  .dr-scroll { padding:0 }
++  .dr-paper { padding:22px 18px; font-size:15px }
++  .dr-paper h2 { font-size:1.65em }
++  .dr-paper .dr-brand > span,.dr-caption { font-size:11px }
++  .dr-pair { grid-template-columns:minmax(0,1fr); gap:14px }
++  .dr-paper .dr-verdict { padding:14px }
++}
++@media screen and (max-height:430px) {
++  .dr-dialog[open] { display:block; overflow:auto }
++  .dr-scroll { overflow:visible }
++}
++@media screen {
++  body:has(.dr-dialog[open]) { overflow:hidden }
++}
++@media print {
++  @page sangram-report {
++    size:A4; margin:15mm 16mm 18mm;
++    @bottom-left { content:"Sangram AI"; font:9pt Arial,sans-serif; color:#536576 }
++    @bottom-right { content:counter(page) " / " counter(pages); font:9pt Arial,sans-serif; color:#536576 }
++  }
++  html:has(.dr-output),body:has(.dr-output) {
++    background:#fff!important; padding:0!important; margin:0!important; width:auto!important; display:block!important;
++    overflow:visible!important; height:auto!important; min-height:0!important; page:sangram-report;
++  }
++  body:has(.dr-output) > :not(.dr-output),.dr-dialog[open],.dr-dialog::backdrop { display:none!important }
++  body > .dr-output { display:block; page:sangram-report; print-color-adjust:exact; -webkit-print-color-adjust:exact }
++  .dr-paper { padding:0; max-width:none; font:10.5pt/1.42 Arial,sans-serif }
++  .dr-paper :is(.dr-brand,.dr-caption,h2,h3,h4) { break-after:avoid }
++  .dr-paper .dr-round:not(.dr-long),.dr-paper .dr-verdict,.dr-paper footer { break-inside:avoid }
++  .dr-paper .dr-verdict { padding:10pt 14pt; margin-top:12pt }
++  .dr-paper .dr-caption { margin:14pt 0 6pt }
++  .dr-paper .dr-round { padding:10pt 0 }
++  .dr-paper .dr-round h3 { margin-bottom:5pt }
++  .dr-paper .dr-brand { padding-bottom:8pt }
++  .dr-paper .dr-pair { gap:20pt }
++  .dr-paper footer { margin-top:10pt }
++}

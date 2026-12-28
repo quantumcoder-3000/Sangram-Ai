@@ -55,6 +55,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: source/frontend
         run: node ../../qa/original-arena/entry.mjs --onboarding
+      - name: Prepare PDF inspection tools on the disposable runner
+        run: |
+          if ! command -v pdftotext || ! command -v pdftoppm; then
+            mkdir -p "$RUNNER_TEMP/pdfcheck"
+            cd "$RUNNER_TEMP/pdfcheck"
+            lib=$(apt-cache depends poppler-utils | awk '/Depends: libpoppler[0-9]/{print $2; exit}')
+            apt-get download poppler-utils "$lib"
+            for package in *.deb; do dpkg-deb -x "$package" .; done
+            echo "$PWD/usr/bin" >> "$GITHUB_PATH"
+            echo "LD_LIBRARY_PATH=$PWD/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+          fi
       - name: Exercise the packaged preview on port 4196
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: source/frontend
@@ -62,6 +73,7 @@ jobs:
           cp -R dist ../../deliverables/Sangram-07-09-Arena/preview/dist
           node ../../qa/original-arena/portable.mjs
           node ../../qa/original-arena/entry.mjs --preview
+          cp "$RUNNER_TEMP/decision.pdf" ../../deliverables/Sangram-07-09-Arena/preview/Example-Decision-Report.pdf
       - name: Independent replay
         if: ${{ !cancelled() }}
         working-directory: source/frontend

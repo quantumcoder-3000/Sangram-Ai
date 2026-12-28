@@ -129,6 +129,9 @@ try {
         await exercise({go,wait,execute,click,preview,width,checkLayout,capture})
         const {compare,incomplete}=await import('./compare.mjs')
         await incomplete({preview,go,wait,click,execute,checkLayout,width})
+        const {report,longReport}=await import('./report.mjs')
+        const reportContext={session,command,wait,execute,click,width,checkLayout,capture}
+        await longReport({...reportContext,go,preview})
         const {pathToFileURL}=await import('node:url')
         const url=pathToFileURL(resolve('../../deliverables/Sangram-07-09-Arena/preview/Open-Sangram.html')).href
         await command(session+'/url',{url})
@@ -139,6 +142,7 @@ try {
         await wait('example result',"document.querySelector('.verdict-text-box')?.textContent.includes('50 teams')")
         await checkLayout(width)
         await capture('decision')
+        await report(reportContext)
         await compare({wait,execute,click,width,checkLayout,capture})
         await click('.stage-step-btn:nth-child(4)')
         await wait('final positions',"document.querySelector('#studio-round-title')?.textContent.includes('Round 4')")
