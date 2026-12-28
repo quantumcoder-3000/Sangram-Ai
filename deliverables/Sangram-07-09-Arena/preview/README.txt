@@ -1,0 +1,22 @@
+Sangram AI | Arena local test
+
+Extract all files, then open Start-Sangram.cmd on Windows (Node.js 22 or 24).
+On other platforms, run node preview.mjs from the extracted folder.
+Keep the terminal open. Ctrl+C stops the preview.
+
+Simulated debate http://127.0.0.1:4196/task-7
+All questions use the same fictional library example. No model is called.
+Original page    http://127.0.0.1:4196/
+Test or reset    http://127.0.0.1:4196/task-6
+
+Choose Create free account. Use only these fictional details.
+Name     Example
+Email    test@example.org
+Password FixtureOnly!2026 (repeat it)
+Code     222222
+
+Check the confirmation at step one. Finish the three steps. The Arena should
+show "Should we plant trees?" with "School garden" and an unobstructed Start battle button.
+
+Local simulation only. No emails, real accounts, generation, or payment.
+Start battle plays a fixed local example. Live functions are unsupported. Do not enter personal details.

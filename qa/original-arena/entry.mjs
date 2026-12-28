@@ -22,7 +22,7 @@ const catalog = [
 ]
 let signedIn = false, hold = true, profileReads = 0
 const rejected = []
-const preview = manual ? (await import('../../deliverables/Sangram-06-Verification-Return/preview/preview.mjs')).createPreview() : null
+const preview = manual ? (await import('../../deliverables/Sangram-07-09-Arena/preview/preview.mjs')).createPreview() : null
 const app = preview?.server ?? createServer((req,res) => {
   const path = new URL(req.url, 'http://localhost').pathname
   res.setHeader('Cache-Control','no-store')
@@ -118,6 +118,10 @@ try {
         ])}
       } else fixture=onboarding.makeFixture(profile)
       await onboarding.journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture,manual})
+      if (manual) {
+        const { exercise } = await import('./workspace.mjs')
+        await exercise({go,wait,execute,click,preview,width,checkLayout})
+      }
       continue
     }
     signedIn=false
@@ -162,7 +166,7 @@ try {
     console.log('PASS',width,height,'entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices',width<=900?'and drawer focus':'')
   }
   assert.deepEqual(rejected,[])
-  console.log(onboarding ? 'PASS fixture only, zero battle requests, zero unexpected API calls' : 'PASS no writes or unexpected API requests')
+  console.log(manual ? 'PASS packaged loopback simulation' : onboarding ? 'PASS fixture only, zero battle requests, zero unexpected API calls' : 'PASS no writes or unexpected API requests')
 } finally {
   if(session) await command(session,undefined,'DELETE').catch(()=>{})
   driver.kill()

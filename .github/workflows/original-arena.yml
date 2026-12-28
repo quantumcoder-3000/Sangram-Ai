@@ -5,7 +5,8 @@ on:
     paths:
       - 'qa/original-arena/*.mjs'
       - 'deliverables/Sangram-06-Verification-Return/06-verification-return.patch'
-      - 'deliverables/Sangram-06-Verification-Return/preview/**'
+      - 'deliverables/Sangram-07-09-Arena/*.patch'
+      - 'deliverables/Sangram-07-09-Arena/preview/**'
       - '.github/workflows/original-arena.yml'
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
           sparse-checkout: |
             qa/original-arena
             deliverables/Sangram-06-Verification-Return
+            deliverables/Sangram-07-09-Arena
       - uses: actions/checkout@v4
         with:
           repository: Nickroy07/Sangram-Ai
@@ -29,12 +31,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Apply only the verification return patch
+      - name: Check and apply the numbered patches
         working-directory: source
         run: |
-          git apply --check ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           git apply ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
-          test "$(git diff --name-only)" = frontend/src/pages/auth/VerifyEmailPage.jsx
+          for patch in ../deliverables/Sangram-07-09-Arena/0*.patch; do
+            git apply --check "$patch"
+            git apply "$patch"
+          done
+          git diff --check
+          git diff --name-only
       - name: Install locked frontend and build original application
         id: build
         working-directory: source/frontend
@@ -53,7 +59,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: source/frontend
         run: |
-          cp -R dist ../../deliverables/Sangram-06-Verification-Return/preview/dist
+          cp -R dist ../../deliverables/Sangram-07-09-Arena/preview/dist
           node ../../qa/original-arena/entry.mjs --preview
       - name: Independent replay
         if: ${{ !cancelled() }}
@@ -66,12 +72,15 @@ jobs:
         working-directory: source
         run: |
           test "$(git rev-parse HEAD)" = 82890c496e8f75a42ed4f0af98a404ec2804801a
+          for patch in $(ls ../deliverables/Sangram-07-09-Arena/0*.patch | sort -r); do
+            git apply -R "$patch"
+          done
           git apply -R ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           git diff --exit-code HEAD --
       - name: Package the local preview
         uses: actions/upload-artifact@v4
         with:
-          name: Sangram-06-Local-Preview
-          path: deliverables/Sangram-06-Verification-Return/preview/
+          name: Sangram-Arena-Local-Preview
+          path: deliverables/Sangram-07-09-Arena/preview/
           if-no-files-found: error
           retention-days: 30
