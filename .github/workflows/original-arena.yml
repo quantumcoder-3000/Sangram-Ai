@@ -60,6 +60,7 @@ jobs:
         working-directory: source/frontend
         run: |
           cp -R dist ../../deliverables/Sangram-07-09-Arena/preview/dist
+          node ../../qa/original-arena/portable.mjs
           node ../../qa/original-arena/entry.mjs --preview
       - name: Independent replay
         if: ${{ !cancelled() }}
@@ -77,6 +78,20 @@ jobs:
           done
           git apply -R ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           git diff --exit-code HEAD --
+      - name: Export standalone example for review
+        working-directory: deliverables/Sangram-07-09-Arena/preview
+        run: |
+          python - <<'PY'
+          import zipfile,base64,io,hashlib
+          buf=io.BytesIO()
+          with zipfile.ZipFile(buf,'w') as z:
+              z.writestr(zipfile.ZipInfo('Open-Sangram.html'),open('Open-Sangram.html','rb').read(),compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+          data=buf.getvalue()
+          print('Standalone ZIP',len(data),hashlib.sha256(data).hexdigest())
+          encoded=base64.b64encode(data).decode()
+          for i in range(0,len(encoded),6000):
+              print('PORTABLE',encoded[i:i+6000])
+          PY
       - name: Package the local preview
         uses: actions/upload-artifact@v4
         with:

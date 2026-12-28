@@ -95,7 +95,7 @@ diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/His
      { id: 'pending', label: 'Pending' },
      { id: 'running', label: 'Running' },
      { id: 'completed', label: 'Completed' },
-@@ -26,28 +26,19 @@
+@@ -26,28 +26,23 @@
    });
  
    return (
@@ -126,11 +126,15 @@ diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/His
 -        <div className="tag-filter-pills">
 +        <ReviewSearch label="Search battle history" placeholder="Search by question or model"
 +          search={search} setSearch={setSearch}/>
++        <select className="review-select" value={selectedStatus} aria-label="Filter by status"
++          onChange={e => setSelectedStatus(e.target.value)}>
++          {statuses.map(({id, label}) => <option key={id} value={id}>{id === 'All' ? 'All statuses' : label}</option>)}
++        </select>
 +        <div className="tag-filter-pills" role="group" aria-label="Battle status">
            {statuses.map(({ id, label }) => (
              <button
                key={id}
-@@ -62,10 +53,15 @@
+@@ -62,10 +57,15 @@
          </div>
        </div>
  
@@ -147,7 +151,7 @@ diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/His
              <p className="text-muted">{battles.length ? 'No battles match these filters.' : 'No battles yet.'}</p>
            </div>
          ) : (
-@@ -73,7 +69,10 @@
+@@ -73,7 +73,10 @@
              <div key={b.id} className="history-row-item">
                <div className="history-row-main">
                  <div className="history-meta-bar">
@@ -159,7 +163,7 @@ diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/His
                    <span className="clean-date-text">
                      {new Date(b.date).toLocaleDateString(undefined, {
                        year: 'numeric',
-@@ -81,22 +80,18 @@
+@@ -81,22 +84,18 @@
                        day: 'numeric'
                      })}
                    </span>
@@ -308,7 +312,7 @@ diff --git a/frontend/src/styles/review.css b/frontend/src/styles/review.css
 new file mode 100644
 --- /dev/null
 +++ b/frontend/src/styles/review.css
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,126 @@
 +.aw-shell :is(.review-page,.studio-battle) {
 +  --studio-panel:var(--aw-panel); --studio-line:var(--aw-line);
 +  --studio-accent:var(--aw-mint); --bg-card:var(--aw-panel);
@@ -416,10 +420,18 @@ new file mode 100644
 +.studio-battle .round-speech-text { font-size:16px; line-height:1.65 }
 +.studio-battle .speaker-identity .speaker-name { color:var(--aw-mint) }
 +.studio-battle [data-speaker=B] .speaker-identity .speaker-name { color:#c5b4ff }
++.review-page .review-select { display:none }
++.history-page-view.review-page { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px 8px }
++.history-page-view.review-page .filter-search-bar { display:contents }
++.history-page-view.review-page :is(.review-search,.page-header-row,.history-clean-list) { grid-column:1/-1 }
++.history-page-view.review-page :is(.page-header-row,.review-count,.tag-filter-pills) { margin:0 }
 +@media(max-width:640px) {
 +  .review-page .page-header-row { margin-bottom:16px; flex-wrap:wrap }
-+  .review-page .tag-pill-btn { padding:7px 10px; min-height:44px }
-+  .review-page .tag-filter-pills { gap:4px }
++  .review-page .tag-filter-pills { display:none }
++  .review-page .review-select {
++    display:block; justify-self:start; min-height:44px; width:auto; padding:0 10px; border-radius:10px;
++    background:var(--aw-panel); color:var(--aw-text); font-size:16px; border:1px solid var(--aw-line);
++  }
 +  .aw-shell .studio-battle .war-room-header-bar { flex-wrap:wrap; margin-bottom:16px }
 +  .studio-battle .verdict-actions-row .btn { flex:1 1 auto; min-height:44px }
 +  .review-page .saved-footer-actions { width:100% }

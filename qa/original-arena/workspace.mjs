@@ -42,7 +42,7 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   await go('/task-8')
   await wait('first history page',"document.querySelectorAll('.history-row-item').length===50")
   await checkLayout(width)
-  assert.equal(await execute("return [...document.querySelectorAll('.tag-pill-btn')].every(b=>b.offsetHeight>=40)"),true)
+  assert.equal(await execute("return innerWidth<=640 ? document.querySelector('.review-select').offsetHeight>=44 : [...document.querySelectorAll('.tag-pill-btn')].every(b=>b.offsetHeight>=40)"),true)
   await capture('history')
   preview.faults.add('/api/battles:2')
   async function search(selector,value) {
@@ -55,7 +55,8 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   await click('.history-clean-list > button')
   await wait('older match',"document.querySelector('.history-item-title a')?.pathname==='/app/arena/sample-1001'")
   assert.deepEqual(preview.pageRequests,['/api/battles:1','/api/battles:2','/api/battles:2'])
-  await click('.tag-filter-pills button:last-child')
+  if(width<=640) await execute("const menu=document.querySelector('.review-select'); menu.value='failed'; menu.dispatchEvent(new Event('change',{bubbles:true}))")
+  else await click('.tag-filter-pills button:last-child')
   await wait('failed filter',"document.querySelector('.history-clean-list .empty-panel')")
   await click('.empty-panel button')
   await wait('cleared filters',"document.querySelector('.tag-filter-pills button:first-child').getAttribute('aria-pressed')==='true' && !document.querySelector('.review-search input').value")
