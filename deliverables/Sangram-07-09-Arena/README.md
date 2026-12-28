@@ -2,6 +2,25 @@
 
 These patches extend the existing interface at [Nickroy07/Sangram-Ai 82890c4](https://github.com/Nickroy07/Sangram-Ai/tree/82890c496e8f75a42ed4f0af98a404ec2804801a). The private workspace routes still use the application's existing API client. Fictional profiles and sample data live only in the local preview and test harness.
 
+## 11 · Compare arguments
+
+[Sangram-11-Compare.zip](Sangram-11-Compare.zip) · [Patch](11-compare-arguments.patch) · [Browser tests](../../qa/original-arena/compare.mjs) · [Verification](https://github.com/quantumcoder-3000/Sangram-Ai/actions/runs/52310939994) · [Test record](evidence/11.json)
+
+Extract the archive, open **Open-Sangram.html** in Chrome and choose the Friday launch example.
+
+1. Read both final positions below the recommendation. Select **All rounds** to see how each side responded.
+2. Choose **Side A** or **Side B** to follow one speaker across the four stages. Choose **Both sides** to put them together again.
+3. Select **View round** beside any stage. The transcript shows the full responses and recorded challenges. **Back to comparison** returns focus to the stage you opened.
+4. Use **Final only** for a quick comparison. Long statements can be expanded in place.
+
+[Desktop comparison](evidence/11-rounds1440.jpg) · [Phone comparison](evidence/11-rounds390.jpg) · [Final positions](evidence/11-decision1440.jpg)
+
+The panel reads the completed battle already in memory. It makes no new requests or judgments. It uses the recorded speaker and round, keeps multiple replies in their original order and identifies missing responses. Unrecognized assignments are excluded from the comparison and flagged. The source transcript remains available. The offline examples are prewritten, and saved changes reset on reload.
+
+### Acceptance checks
+
+The browser suite compares message IDs, speaker labels and exact text with the fixture. It opens all four source rounds out of order, checks keyboard focus in both directions, and exercises reversed inputs, missing data, and an unusually long unbroken reply. It checks paired columns on desktop and stacked positions on mobile.
+
 ## 10 · Review a decision
 
 [Patch](10-workspace-quality.patch) · [Verification](https://github.com/quantumcoder-3000/Sangram-Ai/actions/runs/52309795988) · [Test record](evidence/10.json)
@@ -44,7 +63,7 @@ The [first test run](https://github.com/quantumcoder-3000/Sangram-Ai/actions/run
 
 ## Optional local server for signup and battle creation
 
-[Download the combined Windows preview](https://github.com/quantumcoder-3000/Sangram-Ai/actions/runs/52309795988/artifacts/18056396821) while signed in to GitHub. The Actions artifact has 30-day retention. It contains the compiled UI and launcher. The preview source folder alone needs a compiled dist folder.
+[Download the combined Windows preview](https://github.com/quantumcoder-3000/Sangram-Ai/actions/runs/52310939994/artifacts/18055668561) while signed in to GitHub. The Actions artifact has 30-day retention. It contains the compiled UI and launcher. The preview source folder alone needs a compiled dist folder.
 
 Extract the complete archive. Close the older Task 6 preview if it still occupies port 4196. With Node.js 22 or 24 installed, double-click **Start-Sangram.cmd** on Windows, or run **node preview.mjs** from that directory. Keep the terminal open. Stop with Ctrl+C.
 
@@ -71,6 +90,6 @@ done
 (cd frontend && npm ci --no-audit --no-fund && npm test && npm run build)
 ```
 
-To roll back unchanged patches, use git apply -R for 10, 09, 08, 07 and then 06 if needed. The [workflow](../../.github/workflows/original-arena.yml) performs a reverse check on the disposable checkout. It also runs [browser checks](../../qa/original-arena/workspace.mjs) and the existing independent replay suite.
+To roll back unchanged patches, use git apply -R for 11, 10, 09, 08, 07 and then 06 if needed. The [workflow](../../.github/workflows/original-arena.yml) performs a reverse check on the disposable checkout. It also runs [browser checks](../../qa/original-arena/workspace.mjs) and the existing independent replay suite.
 
 The combined run used Chrome on Linux at widths of 320, 390, 768, 1024 and 1440 CSS pixels. The tests exercise real frontend components with simulated API responses. They do not verify a physical phone, the Windows launcher, assistive technology, live backend delivery, billing or AI quality. No main branch or deployment was changed.
