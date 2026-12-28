@@ -149,7 +149,7 @@ diff --git a/frontend/src/pages/app/decisionReport.css b/frontend/src/pages/app/
 new file mode 100644
 --- /dev/null
 +++ b/frontend/src/pages/app/decisionReport.css
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,105 @@
 +.studio-battle .dr-trigger { display:inline-flex; gap:8px; align-items:center; justify-content:center; cursor:pointer }
 +.dr-output { display:none }
 +.dr-dialog, .dr-dialog *, .dr-output * { box-sizing:border-box }
@@ -242,12 +242,14 @@ new file mode 100644
 +  }
 +  body:has(.dr-output) > :not(.dr-output),.dr-dialog[open],.dr-dialog::backdrop { display:none!important }
 +  body > .dr-output { display:block; page:sangram-report; print-color-adjust:exact; -webkit-print-color-adjust:exact }
-+  .dr-paper { padding:0; max-width:none; font:10.5pt/1.42 Arial,sans-serif }
++  .dr-paper { padding:0; max-width:none; font:11pt/1.48 Arial,sans-serif }
++  .dr-paper h2,.dr-paper .dr-round h3,.dr-paper .dr-brand strong { letter-spacing:normal }
++  .dr-paper h2 { font-size:21pt; text-wrap:wrap }
 +  .dr-paper :is(.dr-brand,.dr-caption,h2,h3,h4) { break-after:avoid }
 +  .dr-paper .dr-round:not(.dr-long),.dr-paper .dr-verdict,.dr-paper footer { break-inside:avoid }
 +  .dr-paper .dr-verdict { padding:10pt 14pt; margin-top:12pt }
 +  .dr-paper .dr-caption { margin:14pt 0 6pt }
-+  .dr-paper .dr-round { padding:10pt 0 }
++  .dr-paper .dr-round { padding:13pt 0 }
 +  .dr-paper .dr-round h3 { margin-bottom:5pt }
 +  .dr-paper .dr-brand { padding-bottom:8pt }
 +  .dr-paper .dr-pair { gap:20pt }

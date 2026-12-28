@@ -26,7 +26,7 @@ async function verifyPDF({session,command}, name) {
   if(name==='decision') emit('pdf',bytes)
   const text=run('pdftotext',['-raw',path,'-'],{encoding:'utf8'})
   const pages=text.split('\f').filter(s=>s.trim())
-  const normalized=text.replace(/\s+/g,' ').trim()
+  const normalized=pages.map(page=>page.replace(/^\s*\d+\s*\/\s*\d+\s+Sangram AI\s*/, '')).join(' ').replace(/\s+/g,' ').trim()
   console.log('Inspecting',name,pages.length,'pages',bytes.length,'bytes',normalized.slice(0,170))
   if(name==='decision'||name==='brief'||name==='long') {
     const prefix=join(process.env.RUNNER_TEMP,'page-'+name)
@@ -52,7 +52,7 @@ async function verifyPDF({session,command}, name) {
     const b=example(0)
     assert.equal(pages.length,1)
     assert.ok(normalized.includes(b.question))
-    assert.ok(normalized.includes(b.finalAnswer))
+    assert.ok(normalized.includes(b.finalAnswer),normalized.slice(0,500))
     for(const m of b.messages) {
       const included=name==='decision'||m.round===4
       assert.equal(normalized.includes(m.text),included,'expected text for '+m.id)
