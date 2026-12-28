@@ -17,6 +17,8 @@ const models = [
 
 export function createPreview({retryOnce=false}={}) {
   let user=null, retry=retryOnce
+  const saved=new Map()
+  let counter=0
   const calls=[], pageRequests=[], faults=new Set()
   const ids=new Map(), battles=new Map(), failures=[], attempts=[]
   function sample(id) {
@@ -28,7 +30,7 @@ export function createPreview({retryOnce=false}={}) {
     record.completed.messages.forEach(m=>{m.modelName='Example '+m.speaker})
     return record
   }
-  function reset() { user=null; retry=retryOnce; calls.length=0; pageRequests.length=0; faults.clear(); ids.clear(); battles.clear(); failures.length=0; attempts.length=0 }
+  function reset() { user=null; retry=retryOnce; saved.clear(); counter=0; calls.length=0; pageRequests.length=0; faults.clear(); ids.clear(); battles.clear(); failures.length=0; attempts.length=0 }
   const server = createServer(async (req,res)=>{
     const host='127.0.0.1:'+server.address().port
     const origin='http://'+host
@@ -50,7 +52,7 @@ export function createPreview({retryOnce=false}={}) {
           user={id:'demo',name:'Example',email_verified:true,onboarding_completed:true,tier:'free',preferences:{}}
           return res.writeHead(302,{Location:'/app/arena/new?q=Should+Luma+open+a+library%3F&context=Local+simulation+only'}).end()
         }
-        if(path==='/task-8'){
+        if(path==='/task-8'||path==='/task-9'){
           reset()
           user={id:'demo',name:'Example',email_verified:true,onboarding_completed:true,tier:'free',preferences:{}}
           for(let n=1;n<=53;n++){
@@ -59,8 +61,13 @@ export function createPreview({retryOnce=false}={}) {
             item.finished=true
             item.completed.question='Simulated · '+(n===1?'Courtyard archive':'Library discussion '+n)
             battles.set(id,item)
+            if(path==='/task-9'){
+              const key='answer-'+(++counter)
+              saved.set(key,{id:key,battleId:id,question:item.completed.question,
+                finalAnswer:item.completed.finalAnswer,fighters:['Example A','Example B']})
+            }
           }
-          return res.writeHead(302,{Location:'/app/history'}).end()
+          return res.writeHead(302,{Location:path==='/task-9'?'/app/saved':'/app/history'}).end()
         }
         function pageOf(rows) {
           const page=Number(searchParams.get('page')||1), size=Number(searchParams.get('page_size')||20)
@@ -69,6 +76,7 @@ export function createPreview({retryOnce=false}={}) {
           if(faults.delete(key)) return json({message:'Page interrupted'},503)
           return json({items:rows.slice((page-1)*size,page*size),page,page_size:size,total:rows.length,has_more:page*size<rows.length})
         }
+        if(path==='/api/saved' && user?.onboarding_completed) return pageOf([...saved.values()].reverse())
         if(path==='/api/battles' && user?.onboarding_completed){
           return pageOf([...battles.entries()].reverse().map(([id,b])=>({
             id,title:b.completed.question,models:['Example A','Example B'],date:'2026-12-28',
@@ -96,6 +104,13 @@ export function createPreview({retryOnce=false}={}) {
         const data=readFileSync(file)
         return res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'}).end(data)
       }
+      if(req.method==='DELETE' && user?.onboarding_completed && req.headers.origin===origin && /^\/api\/saved\/answer-\d+$/.test(path)){
+        calls.push('DELETE '+path)
+        if(faults.delete('remove')) return json({message:'Fixture interruption'},503)
+        const id=path.split('/').pop()
+        if(!saved.delete(id)) return deny()
+        return json({success:true,id})
+      }
       if(req.headers.origin!==origin || !req.headers['content-type']?.startsWith('application/json')) return deny()
       const action=req.method+' '+path
       calls.push(action)
@@ -106,6 +121,15 @@ export function createPreview({retryOnce=false}={}) {
       }
       const body=JSON.parse(raw)
       switch(action){
+        case 'POST /api/saved': {
+          const b=battles.get(body.battleId)
+          if(!user?.onboarding_completed || !b?.finished) return deny()
+          const id='answer-'+(++counter)
+          const answer={id,battleId:body.battleId,question:b.completed.question,finalAnswer:b.completed.finalAnswer,
+            fighters:['Example A','Example B']}
+          saved.set(id,answer)
+          return json(answer,201)
+        }
         case 'POST /api/battles': {
           if(!user?.onboarding_completed || !body.clientBattleId) return deny()
           attempts.push(body.clientBattleId)
@@ -140,7 +164,7 @@ export function createPreview({retryOnce=false}={}) {
       }
     } catch { return res.writeHead(404).end() }
   })
-  return {server,reset,calls,failures,attempts,battles,pageRequests,faults}
+  return {server,reset,calls,failures,attempts,battles,pageRequests,faults,saved}
 }
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
@@ -157,6 +181,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
     console.log('Create free account > Example / test@example.org / FixtureOnly!2026')
     console.log('Verification code 222222. Complete setup. Press Ctrl+C here to stop.')
     console.log('Open a fictional debate: '+url+'/task-7')
+    console.log('Sample history: '+url+'/task-8    Saved answers: '+url+'/task-9')
     if(process.platform==='win32') spawn('explorer.exe',[url+'/task-7'],{stdio:'ignore'}).on('error',()=>console.log('Open the link above.'))
   })
 }

@@ -1,0 +1,218 @@
+diff --git a/frontend/src/pages/app/SavedAnswersPage.jsx b/frontend/src/pages/app/SavedAnswersPage.jsx
+--- a/frontend/src/pages/app/SavedAnswersPage.jsx
++++ b/frontend/src/pages/app/SavedAnswersPage.jsx
+@@ -1,41 +1,58 @@
+-import React, { useState, useEffect } from 'react';
++import React, { useState, useRef } from 'react';
++import { usePagedRecords } from './usePagedRecords';
++import './savedActions.css';
+ import { Link } from 'react-router-dom';
+ import { savedApi } from '../../services/api';
+ import { useToast } from '../../context/ToastContext';
+ import { Button } from '../../components/common/Button';
+ 
+ export const SavedAnswersPage = () => {
+-  const [savedItems, setSavedItems] = useState([]);
+   const [search, setSearch] = useState('');
+-  const [loading, setLoading] = useState(true);
+-  const [error, setError] = useState('');
++  const term = search.trim().toLowerCase();
++  const { items, hasMore, loading, error, more, reset } = usePagedRecords(savedApi.page, Boolean(term));
+   const { showToast } = useToast();
+-
+-  useEffect(() => {
+-    const fetchSaved = async () => {
+-      try { setSavedItems(await savedApi.list()); }
+-      catch (err) { setError(err.message); }
+-      finally { setLoading(false); }
+-    };
+-    fetchSaved();
+-  }, []);
++  const dialog = useRef(null);
++  const searchBox = useRef(null);
++  const [selected, setSelected] = useState(null);
++  const [removing, setRemoving] = useState(false);
++  const [removeError, setRemoveError] = useState('');
+ 
+-  const handleCopy = (verdict) => {
+-    navigator.clipboard?.writeText(verdict);
+-    showToast('ADR verdict copied to clipboard!', 'success');
++  const handleCopy = async (answer) => {
++    try {
++      await navigator.clipboard.writeText(answer);
++      showToast('Answer copied.', 'success');
++    } catch {
++      showToast('Copy unavailable. Select the answer text to copy it manually.', 'error');
++    }
+   };
+ 
+-  const handleRemove = async (id) => {
++  function askToRemove(item) {
++    setSelected(item);
++    setRemoveError('');
++    dialog.current.showModal();
++  }
++
++  async function remove() {
++    if (!selected || removing) return;
++    setRemoving(true);
++    setRemoveError('');
+     try {
+-      await savedApi.remove(id);
+-      setSavedItems(prev => prev.filter(i => i.id !== id));
++      const result = await savedApi.remove(selected.id);
++      if (!result?.success || result.id !== selected.id) throw new Error('Removal not confirmed');
++      dialog.current.close();
++      // A deletion shifts server offsets. Refetch from page one, keeping the filter.
++      reset();
++      searchBox.current?.focus();
+       showToast('Removed from saved answers.', 'info');
+-    } catch (err) { showToast(err.message, 'error'); }
+-  };
++    } catch {
++      setRemoveError('Removal was not confirmed. Try again or cancel and refresh.');
++    } finally {
++      setRemoving(false);
++    }
++  }
+ 
+-  const filtered = savedItems.filter(item =>
+-    (item.question || '').toLowerCase().includes(search.toLowerCase()) ||
+-    (item.finalAnswer || '').toLowerCase().includes(search.toLowerCase())
++  const filtered = items.filter(item =>
++    [item.question, item.finalAnswer, ...(item.fighters || [])].join(' ').toLowerCase().includes(term)
+   );
+ 
+   return (
+@@ -44,7 +61,7 @@
+         <div>
+           <h1 className="page-title">Saved Answers & ADRs</h1>
+           <p className="page-sub">
+-            Your repository of synthesized architectural decisions, verified trade-offs, and consensus answers.
++            Find an answer, copy it or reopen the debate behind it.
+           </p>
+         </div>
+       </div>
+@@ -53,16 +70,18 @@
+         <input
+           type="text"
+           className="clean-input"
+-          placeholder="Filter saved ADR records by keyword or topic..."
++          ref={searchBox}
++          aria-label="Search saved answers"
++          placeholder="Search by question, answer or model…"
+           value={search}
+           onChange={(e) => setSearch(e.target.value)}
+         />
+       </div>
+ 
+       <div className="saved-clean-list mt-6">
+-        {loading ? <p className="text-muted">Loading saved answers…</p> : error ? <p className="auth-alert error-alert" role="alert">{error}</p> : filtered.length === 0 ? (
++        {!hasMore && filtered.length === 0 ? (
+           <div className="empty-panel text-center py-8">
+-            <p className="text-muted">No saved answers yet. In any arena debate, click 'Save as ADR Record'.</p>
++            <p className="text-muted">{items.length ? 'No saved answers match your search.' : 'Choose Save answer in a completed debate to keep it here.'}</p>
+           </div>
+         ) : (
+           filtered.map((item) => (
+@@ -70,14 +89,14 @@
+               <div className="saved-box-header">
+                 <div>
+                   <h3 className="saved-item-title">{item.question}</h3>
+-                  <p className="saved-item-q">"{item.question}"</p>
+                 </div>
+                 <button
+                   type="button"
+                   className="remove-cross-btn"
+-                  onClick={() => handleRemove(item.id)}
++                  onClick={() => askToRemove(item)}
+                   title="Remove from saved"
+-                  aria-label="Remove from saved"
++                  aria-label={'Remove saved answer for ' + item.question}
++                  aria-haspopup="dialog"
+                 >
+                   ✕
+                 </button>
+@@ -92,20 +111,33 @@
+                   Models: {item.fighters?.join(', ')}
+                 </span>
+                 <div className="saved-footer-actions">
+-                  <Button variant="outline" size="sm" onClick={() => handleCopy(item.finalAnswer)}>
+-                    📋 Copy Text
++                  <Button variant="outline" size="sm" disabled={!item.finalAnswer} onClick={() => handleCopy(item.finalAnswer)}>
++                    Copy answer
+                   </Button>
+-                  <Link to={`/app/arena/${item.battleId}`}>
+-                    <Button variant="secondary" size="sm">
+-                      View Debate →
+-                    </Button>
+-                  </Link>
++                  {item.battleId && <Link className="btn btn-secondary btn-sm"
++                    to={'/app/arena/' + encodeURIComponent(item.battleId)}>View debate →</Link>}
+                 </div>
+               </div>
+             </div>
+           ))
+         )}
++        {loading && <p role="status">Loading saved answers…</p>}
++        {error && <p className="auth-alert error-alert" role="alert">{error} Your results may be incomplete.</p>}
++        {hasMore && !loading && <Button variant="outline" onClick={more}>
++          {error ? 'Retry saved answers' : 'Load more answers'}
++        </Button>}
+       </div>
++      <dialog ref={dialog} className="saved-confirm" aria-labelledby="saved-remove-title"
++        aria-describedby="saved-remove-detail" onCancel={event => { if (removing) event.preventDefault(); }}>
++        <h2 id="saved-remove-title">Remove saved answer?</h2>
++        <p id="saved-remove-detail">{selected?.question}</p>
++        <p>The original debate will stay in History.</p>
++        {removeError && <p role="alert">{removeError}</p>}
++        <div className="saved-footer-actions">
++          <Button variant="outline" disabled={removing} onClick={() => dialog.current.close()}>Cancel</Button>
++          <Button disabled={removing} onClick={remove}>{removing ? 'Removing…' : 'Remove'}</Button>
++        </div>
++      </dialog>
+     </div>
+   );
+ };
+diff --git a/frontend/src/services/api.js b/frontend/src/services/api.js
+--- a/frontend/src/services/api.js
++++ b/frontend/src/services/api.js
+@@ -46,6 +46,7 @@
+ }
+ 
+ export const savedApi = {
++  page: (page, size) => apiRequest(`/api/saved?page=${page}&page_size=${size}`),
+   list: async () => (await apiRequest('/api/saved')).items || [],
+   save: (data) => apiRequest('/api/saved', json('POST', data)),
+   remove: (id) => apiRequest(`/api/saved/${encodeURIComponent(id)}`, { method: 'DELETE' })
+diff --git a/frontend/src/pages/app/savedActions.css b/frontend/src/pages/app/savedActions.css
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/savedActions.css
+@@ -0,0 +1,26 @@
++.saved-answers-view .saved-box-footer,
++.saved-answers-view .saved-footer-actions {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: .65rem;
++}
++.saved-answers-view .saved-item-box,
++.saved-answers-view .saved-confirm {
++  overflow-wrap: anywhere;
++  min-width: 0;
++}
++.saved-answers-view .saved-box-verdict { white-space: pre-wrap; }
++.saved-answers-view .saved-confirm {
++  width: min(26rem, calc(100% - 2rem));
++  margin: auto;
++  padding: 1.25rem;
++  border-radius: 1rem;
++  border: 1px solid var(--studio-line, #354460);
++  background: var(--bg-secondary, #101a2a);
++  color: var(--text-primary, white);
++}
++.saved-confirm::backdrop { background: rgba(5,13,26,.75); }
++.saved-confirm h2 { font-size: 1.15rem; }
++.saved-confirm p { margin-block: .8rem; }
++.saved-confirm .saved-footer-actions { justify-content: flex-end; }
