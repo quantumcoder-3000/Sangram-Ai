@@ -36,6 +36,7 @@ jobs:
           git apply ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           test "$(git diff --name-only)" = frontend/src/pages/auth/VerifyEmailPage.jsx
       - name: Install locked frontend and build original application
+        id: build
         working-directory: source/frontend
         run: |
           npm ci --no-audit --no-fund
@@ -45,8 +46,15 @@ jobs:
         working-directory: source/frontend
         run: node ../../qa/original-arena/entry.mjs
       - name: Draft through simulated signup and onboarding
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: source/frontend
         run: node ../../qa/original-arena/entry.mjs --onboarding
+      - name: Exercise the packaged preview on port 4196
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: source/frontend
+        run: |
+          cp -R dist ../../deliverables/Sangram-06-Verification-Return/preview/dist
+          node ../../qa/original-arena/entry.mjs --preview
       - name: Independent replay
         if: ${{ !cancelled() }}
         working-directory: source/frontend
@@ -60,3 +68,10 @@ jobs:
           test "$(git rev-parse HEAD)" = 82890c496e8f75a42ed4f0af98a404ec2804801a
           git apply -R ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
           git diff --exit-code HEAD --
+      - name: Package the local preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sangram-06-Local-Preview
+          path: deliverables/Sangram-06-Verification-Return/preview/
+          if-no-files-found: error
+          retention-days: 30

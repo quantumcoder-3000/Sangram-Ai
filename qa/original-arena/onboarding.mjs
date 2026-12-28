@@ -52,7 +52,7 @@ export function makeFixture(base) {
   }
 }
 
-export async function journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture}) {
+export async function journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture,manual}) {
   const submit = 'form button[type=submit]'
   const code = '#verification-code'
   async function type(selector,text,index=0) {
@@ -74,7 +74,7 @@ export async function journey({go,wait,execute,click,command,session,checkLayout
   const question = 'Library or garden? A & B + 20%'
   const context = 'Test draft #1 / पुस्तकालय'
   const draft = new URLSearchParams({q:question,context,m1:'nemotron_lightning',m2:'gemma',a1:'two',a2:'one'})
-  await go('/app/arena/new?'+draft)
+  await go(manual ? '/task-6' : '/app/arena/new?'+draft)
   await route('/auth/login','a.auth-action-link')
   await click('a.auth-action-link')
   await route('/auth/signup','.auth-form')
@@ -99,13 +99,16 @@ export async function journey({go,wait,execute,click,command,session,checkLayout
   await click(submit)
   await step(3)
   await click(submit)
-  await wait('temporary error retained step',"location.pathname==='/onboarding' && document.querySelector('.aw-warning')?.innerText.includes('Could not save')")
-  assert.equal(await execute("return document.querySelector('.aw-setup input:checked').value"),'one')
-  await click(submit)
+  if (!manual) {
+    await wait('temporary error retained step',"location.pathname==='/onboarding' && document.querySelector('.aw-warning')?.innerText.includes('Could not save')")
+    assert.equal(await execute("return document.querySelector('.aw-setup input:checked').value"),'one')
+    await click(submit)
+  }
   await route('/app/arena/new','#prompt-input')
   await wait('restored editor',"document.querySelector('.aw-primary')?.disabled===false")
   assert.deepEqual(await execute("return ['#prompt-input','#context-input','#debate-model-a','#debate-model-b','#debate-lens-a','#debate-lens-b'].map(s=>document.querySelector(s).value)"),
-    [question,context,'nemotron_lightning','gemma','two','one'])
+    manual ? ['Should we plant trees?','School garden','nemotron_lightning','gemma','one','two'] :
+      [question,context,'nemotron_lightning','gemma','two','one'])
   assert.equal(await execute("return document.body.innerText.includes('Email verified successfully.')"),false)
   // Check the actual hit target at three locations without creating a battle.
   const hits = await execute("const b=document.querySelector('.aw-actions .aw-primary');"+
@@ -114,5 +117,5 @@ export async function journey({go,wait,execute,click,command,session,checkLayout
   assert.deepEqual(hits,[true,true,true],'Start battle covered')
   await checkLayout(width)
   fixture.verify()
-  console.log('PASS onboarding',width,height,'short code blocked, wrong code rejected, inline notice, step focus, 503 retry, draft restored, 3/3 button hits')
+  console.log(manual?'PASS preview':'PASS onboarding',width,height,'short code blocked, wrong code rejected, inline notice, step focus,',manual?'normal save':'503 retry','draft restored, 3/3 button hits')
 }

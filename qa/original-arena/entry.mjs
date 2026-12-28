@@ -7,7 +7,8 @@ import { extname, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const onboarding = process.argv.includes('--onboarding') ? await import('./onboarding.mjs') : null
+const manual = process.argv.includes('--preview')
+const onboarding = manual || process.argv.includes('--onboarding') ? await import('./onboarding.mjs') : null
 let fixture
 const dist = resolve('dist')
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
@@ -21,7 +22,8 @@ const catalog = [
 ]
 let signedIn = false, hold = true, profileReads = 0
 const rejected = []
-const app = createServer((req,res) => {
+const preview = manual ? (await import('../../deliverables/Sangram-06-Verification-Return/preview/preview.mjs')).createPreview() : null
+const app = preview?.server ?? createServer((req,res) => {
   const path = new URL(req.url, 'http://localhost').pathname
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy', "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'")
@@ -52,7 +54,7 @@ const app = createServer((req,res) => {
     res.writeHead(200,{'Content-Type':types[extname(file)] || 'application/octet-stream'}).end(body)
   } catch { res.writeHead(404).end() }
 })
-await new Promise(done=>app.listen(0,'127.0.0.1',done))
+await new Promise(done=>app.listen(manual ? 4196 : 0,'127.0.0.1',done))
 const origin = 'http://127.0.0.1:'+app.address().port
 const port = Number(process.env.CHROMEDRIVER_PORT || 9516)
 const driver = spawn('chromedriver',['--port='+port],{stdio:'inherit'})
@@ -61,7 +63,7 @@ driver.on('error',error=>{startupError=error})
 async function command(path,body,method=body?'POST':'GET') {
   const response = await fetch('http://127.0.0.1:'+port+path, {
     method, headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
-    signal:AbortSignal.timeout(15000)
+    signal:AbortSignal.timeout(path==='/session' ? 60000 : 15000)
   })
   const {value} = await response.json()
   if (!response.ok) throw Error(value.message)
@@ -108,8 +110,14 @@ try {
     console.log('Checking',width,height)
     if (onboarding) {
       hold=false
-      fixture=onboarding.makeFixture(profile)
-      await onboarding.journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture})
+      if(manual) {
+        preview.reset()
+        fixture={verify:()=>assert.deepEqual(preview.calls,[
+          'POST /api/auth/register','POST /api/auth/verify-email',
+          'POST /api/auth/verify-email','PUT /api/users/me/onboarding'
+        ])}
+      } else fixture=onboarding.makeFixture(profile)
+      await onboarding.journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture,manual})
       continue
     }
     signedIn=false
