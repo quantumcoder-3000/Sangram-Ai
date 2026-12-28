@@ -3,7 +3,7 @@ on:
   push:
     branches: [codex/qa-original-arena]
     paths:
-      - 'qa/original-arena/entry.mjs'
+      - 'qa/original-arena/*.mjs'
       - '.github/workflows/original-arena.yml'
 permissions:
   contents: read
@@ -34,6 +34,9 @@ jobs:
       - name: Original entry and Arena
         working-directory: source/frontend
         run: node ../../qa/original-arena/entry.mjs
+      - name: Draft through simulated signup and onboarding
+        working-directory: source/frontend
+        run: node ../../qa/original-arena/entry.mjs --onboarding
       - name: Independent replay
         if: ${{ !cancelled() }}
         working-directory: source/frontend

@@ -7,6 +7,8 @@ import { extname, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+const onboarding = process.argv.includes('--onboarding') ? await import('./onboarding.mjs') : null
+let fixture
 const dist = resolve('dist')
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
   '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.woff2':'font/woff2'}
@@ -27,11 +29,14 @@ const app = createServer((req,res) => {
     rejected.push(req.method+' '+path)
     res.writeHead(405).end()
   }
-  if (req.method !== 'GET') return reject()
+  if (req.method !== 'GET') {
+    if (!fixture) return reject()
+    return fixture.reply(req,res,path,reject).catch(reject)
+  }
   if (path.startsWith('/api/')) {
     const data = {
       '/api/auth/config': {google_enabled:false, sms_enabled:false, email_delivery:'paused'},
-      '/api/users/me/profile': signedIn ? profile : null,
+      '/api/users/me/profile': fixture ? fixture.profile : signedIn ? profile : null,
       '/api/models': catalog.map(m=>({...m,provider:'OpenRouter',is_available:!hold,desc:hold?paused:'Test only'})),
       '/api/archetypes': [{id:'one',name:'Fictional A'},{id:'two',name:'Fictional B'}],
       '/api/billing/plans': [], '/api/battles': {items:[],total:0}
@@ -101,6 +106,12 @@ try {
     await command(session+'/goog/cdp/execute',{cmd:'Emulation.setDeviceMetricsOverride',
       params:{width,height,deviceScaleFactor:1,mobile:false}})
     console.log('Checking',width,height)
+    if (onboarding) {
+      hold=false
+      fixture=onboarding.makeFixture(profile)
+      await onboarding.journey({go,wait,execute,click,command,session,checkLayout,width,height,fixture})
+      continue
+    }
     signedIn=false
     hold=true
     const reads = profileReads
@@ -143,7 +154,7 @@ try {
     console.log('PASS',width,height,'entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices',width<=900?'and drawer focus':'')
   }
   assert.deepEqual(rejected,[])
-  console.log('PASS no writes or unexpected API requests')
+  console.log(onboarding ? 'PASS fixture only, zero battle requests, zero unexpected API calls' : 'PASS no writes or unexpected API requests')
 } finally {
   if(session) await command(session,undefined,'DELETE').catch(()=>{})
   driver.kill()
