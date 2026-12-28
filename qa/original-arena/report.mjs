@@ -8,7 +8,16 @@ function emit(name, bytes) {
   for(const chunk of bytes.toString('base64').match(/.{1,6000}/g)) console.log('FRAME',name,chunk)
 }
 
-async function inspect({session,command}, name) {
+const pdfFailures=[]
+async function inspect(ctx,name) {
+  try { await verifyPDF(ctx,name) }
+  catch(error){ console.error('PDF inspection failed',name,error.message); pdfFailures.push(name) }
+}
+export function requireVerifiedPDFs(){
+  assert.deepEqual(pdfFailures,[],'every PDF must pass inspection')
+}
+
+async function verifyPDF({session,command}, name) {
   const {data}=await command(session+'/goog/cdp/execute',{cmd:'Page.printToPDF',
     params:{preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false}})
   const bytes=Buffer.from(data,'base64')

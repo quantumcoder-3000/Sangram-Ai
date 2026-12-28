@@ -60,9 +60,12 @@ jobs:
           if ! command -v pdftotext || ! command -v pdftoppm; then
             mkdir -p "$RUNNER_TEMP/pdfcheck"
             cd "$RUNNER_TEMP/pdfcheck"
-            lib=$(apt-cache depends poppler-utils | awk '/Depends: libpoppler[0-9]/{print $2; exit}')
-            apt-get download poppler-utils "$lib"
+            mapfile -t missing < <(apt-get -s --no-install-recommends install poppler-utils | awk '/^Inst /{print $2}')
+            apt-get download "${missing[@]}"
             for package in *.deb; do dpkg-deb -x "$package" .; done
+            export LD_LIBRARY_PATH="$PWD/usr/lib/x86_64-linux-gnu"
+            ./usr/bin/pdftotext -v
+            ./usr/bin/pdftoppm -v
             echo "$PWD/usr/bin" >> "$GITHUB_PATH"
             echo "LD_LIBRARY_PATH=$PWD/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
           fi

@@ -143,6 +143,7 @@ try {
         await checkLayout(width)
         await capture('decision')
         await report(reportContext)
+        if(width===1440) (await import('./report.mjs')).requireVerifiedPDFs()
         await compare({wait,execute,click,width,checkLayout,capture})
         await click('.stage-step-btn:nth-child(4)')
         await wait('final positions',"document.querySelector('#studio-round-title')?.textContent.includes('Round 4')")
