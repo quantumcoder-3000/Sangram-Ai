@@ -1,0 +1,174 @@
+{
+  "source": "82890c496e8f75a42ed4f0af98a404ec2804801a",
+  "testCommit": "6b02b9e79e7f68f433a9abad880c40e54d51258f",
+  "run": 52253030942,
+  "checks": [
+    "ℹ tests 15",
+    "ℹ pass 15",
+    "ℹ fail 0",
+    "Chrome 159.0.8154.58",
+    "PASS 320 640 entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices and drawer focus",
+    "PASS 390 844 entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices and drawer focus",
+    "PASS 768 1024 entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices and drawer focus",
+    "PASS 1024 768 entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices",
+    "PASS 1440 900 entry, home rejected as entry, signed-out redirect, hold, fixture draft and model choices",
+    "PASS no writes or unexpected API requests",
+    "Chrome 159.0.8154.58",
+    "PASS onboarding 320 640 short code blocked, wrong code rejected, inline notice, step focus, 503 retry draft restored, 3/3 button hits",
+    "PASS onboarding 390 844 short code blocked, wrong code rejected, inline notice, step focus, 503 retry draft restored, 3/3 button hits",
+    "PASS onboarding 768 1024 short code blocked, wrong code rejected, inline notice, step focus, 503 retry draft restored, 3/3 button hits",
+    "PASS onboarding 1024 768 short code blocked, wrong code rejected, inline notice, step focus, 503 retry draft restored, 3/3 button hits",
+    "PASS onboarding 1440 900 short code blocked, wrong code rejected, inline notice, step focus, 503 retry draft restored, 3/3 button hits",
+    "PASS fixture only, zero battle requests, zero unexpected API calls",
+    "Chrome 159.0.8154.58",
+    "PASS preview 320 640 short code blocked, wrong code rejected, inline notice, step focus, normal save draft restored, 3/3 button hits",
+    "PASS Task 7 320 403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds",
+    "PASS Task 8 320 53 rows, page two retry, case-insensitive search, status and reopen, zero starts",
+    "PASS Task 9 320 save, source link, 53 answers, copy denied and allowed, cancel, failed delete, retry, 52 remain, source intact",
+    "PASS preview 390 844 short code blocked, wrong code rejected, inline notice, step focus, normal save draft restored, 3/3 button hits",
+    "PASS Task 7 390 403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds",
+    "PASS Task 8 390 53 rows, page two retry, case-insensitive search, status and reopen, zero starts",
+    "PASS Task 9 390 save, source link, 53 answers, copy denied and allowed, cancel, failed delete, retry, 52 remain, source intact",
+    "PASS preview 768 1024 short code blocked, wrong code rejected, inline notice, step focus, normal save draft restored, 3/3 button hits",
+    "PASS Task 7 768 403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds",
+    "PASS Task 8 768 53 rows, page two retry, case-insensitive search, status and reopen, zero starts",
+    "PASS Task 9 768 save, source link, 53 answers, copy denied and allowed, cancel, failed delete, retry, 52 remain, source intact",
+    "PASS preview 1024 768 short code blocked, wrong code rejected, inline notice, step focus, normal save draft restored, 3/3 button hits",
+    "PASS Task 7 1024 403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds",
+    "PASS Task 8 1024 53 rows, page two retry, case-insensitive search, status and reopen, zero starts",
+    "PASS Task 9 1024 save, source link, 53 answers, copy denied and allowed, cancel, failed delete, retry, 52 remain, source intact",
+    "PASS preview 1440 900 short code blocked, wrong code rejected, inline notice, step focus, normal save draft restored, 3/3 button hits",
+    "PASS Task 7 1440 403 422 429 503, changed draft gets new ID, retry reused ID, one simulated battle, four rounds",
+    "PASS Task 8 1440 53 rows, page two retry, case-insensitive search, status and reopen, zero starts",
+    "PASS Task 9 1440 save, source link, 53 answers, copy denied and allowed, cancel, failed delete, retry, 52 remain, source intact",
+    "PASS packaged loopback simulation",
+    "SHA256 digest of uploaded artifact zip is c8affbed8ed6eb912394e99aa2e3b76b11abb3754dfbc62f29749c26682ae594",
+    "Artifact download URL: https://github.com/quantumcoder-3000/Sangram-Ai/actions/runs/52253030942/artifacts/18032523281"
+  ],
+  "replay": [
+    {
+      "mode": "burst",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "burst",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "burst",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "native",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "paced",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "pinned",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "duplicate",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "disconnect",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "navigation",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "failure",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "stored",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "round=1",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "round=2",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "round=3",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    },
+    {
+      "mode": "round=4",
+      "status": "PASS",
+      "creations": 0,
+      "unknown": []
+    }
+  ],
+  "jobs": [
+    [
+      "Check and apply the numbered patches",
+      "success"
+    ],
+    [
+      "Install locked frontend and build original application",
+      "success"
+    ],
+    [
+      "Original entry and Arena",
+      "success"
+    ],
+    [
+      "Draft through simulated signup and onboarding",
+      "success"
+    ],
+    [
+      "Exercise the packaged preview on port 4196",
+      "success"
+    ],
+    [
+      "Independent replay",
+      "success"
+    ],
+    [
+      "Check source integrity",
+      "success"
+    ],
+    [
+      "Package the local preview",
+      "success"
+    ]
+  ]
+}
