@@ -35,7 +35,7 @@ jobs:
         working-directory: source
         run: |
           git apply ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch
-          for patch in ../deliverables/Sangram-07-09-Arena/0*.patch; do
+          for patch in ../deliverables/Sangram-07-09-Arena/[0-9][0-9]-*.patch; do
             git apply --check "$patch"
             git apply "$patch"
           done
@@ -72,7 +72,7 @@ jobs:
         working-directory: source
         run: |
           test "$(git rev-parse HEAD)" = 82890c496e8f75a42ed4f0af98a404ec2804801a
-          for patch in $(ls ../deliverables/Sangram-07-09-Arena/0*.patch | sort -r); do
+          for patch in $(ls ../deliverables/Sangram-07-09-Arena/[0-9][0-9]-*.patch | sort -r); do
             git apply -R "$patch"
           done
           git apply -R ../deliverables/Sangram-06-Verification-Return/06-verification-return.patch

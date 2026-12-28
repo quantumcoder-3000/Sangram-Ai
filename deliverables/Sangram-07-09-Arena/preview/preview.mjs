@@ -1,4 +1,5 @@
 // Standalone demo. Only serves the sibling production build on IPv4 loopback.
+import {example,cases,row} from './examples.mjs'
 import {fixture, wire} from './sample.mjs'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -15,7 +16,7 @@ const models = [
   {id:'nemotron_lightning', name:'Nemotron', apiModel:'nvidia/nemotron-3.5-lightning:free'}
 ].map(m=>({...m,provider:'OpenRouter',is_available:true,desc:'Local example only'}))
 
-export function createPreview({retryOnce=false}={}) {
+export function createPreview({retryOnce=false, stress=false}={}) {
   let user=null, retry=retryOnce
   const saved=new Map()
   let counter=0
@@ -55,16 +56,19 @@ export function createPreview({retryOnce=false}={}) {
         if(path==='/task-8'||path==='/task-9'){
           reset()
           user={id:'demo',name:'Example',email_verified:true,onboarding_completed:true,tier:'free',preferences:{}}
-          for(let n=1;n<=53;n++){
+          // Add extra pages only in the pagination regression suite.
+          const count=stress?53:cases.length
+          for(let n=1;n<=count;n++){
             const id='sample-'+(1000+n)
-            const item=sample(id)
-            item.finished=true
-            item.completed.question='Simulated · '+(n===1?'Courtyard archive':'Library discussion '+n)
-            battles.set(id,item)
+            const index=n===1?cases.length-1:(count-n)%(cases.length-1)
+            const completed=example(index)
+            if(n>1 && n<=count-cases.length) completed.question+=' · revision '+n
+            completed.id=id
+            battles.set(id,{completed,finished:true})
             if(path==='/task-9'){
               const key='answer-'+(++counter)
-              saved.set(key,{id:key,battleId:id,question:item.completed.question,
-                finalAnswer:item.completed.finalAnswer,fighters:['Example A','Example B']})
+              saved.set(key,{id:key,battleId:id,question:completed.question,
+                finalAnswer:completed.finalAnswer,fighters:completed.fighters.map(f=>f.name)})
             }
           }
           return res.writeHead(302,{Location:path==='/task-9'?'/app/saved':'/app/history'}).end()
@@ -78,9 +82,9 @@ export function createPreview({retryOnce=false}={}) {
         }
         if(path==='/api/saved' && user?.onboarding_completed) return pageOf([...saved.values()].reverse())
         if(path==='/api/battles' && user?.onboarding_completed){
-          return pageOf([...battles.entries()].reverse().map(([id,b])=>({
+          return pageOf([...battles.entries()].reverse().map(([id,b])=>b.completed.date?row(b.completed):({
             id,title:b.completed.question,models:['Example A','Example B'],date:'2026-12-28',
-            status:b.finished?'completed':'running',summary:b.finished?'Fictional library and garden example':''
+            status:b.finished?'completed':'running',summary:b.finished?b.completed.finalAnswer:''
           })))
         }
         const match=path.match(/^\/api\/battles\/(sample-\d+)(\/events)?$/)
@@ -126,7 +130,7 @@ export function createPreview({retryOnce=false}={}) {
           if(!user?.onboarding_completed || !b?.finished) return deny()
           const id='answer-'+(++counter)
           const answer={id,battleId:body.battleId,question:b.completed.question,finalAnswer:b.completed.finalAnswer,
-            fighters:['Example A','Example B']}
+            fighters:b.completed.fighters.map(f=>f.name)}
           saved.set(id,answer)
           return json(answer,201)
         }

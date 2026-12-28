@@ -21,6 +21,7 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   }
   await start()
   await wait('recommendation',"document.querySelector('.verdict-text-box p')?.textContent.includes('courtyard garden')")
+  await checkLayout(width)
   await capture('result')
   const [a,b,c,d,e]=preview.attempts
   assert.equal(preview.attempts.length,5)
@@ -40,6 +41,8 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   await wait('created battle in history',"document.querySelector('.history-item-title a')?.pathname==='/app/arena/sample-1'")
   await go('/task-8')
   await wait('first history page',"document.querySelectorAll('.history-row-item').length===50")
+  await checkLayout(width)
+  assert.equal(await execute("return [...document.querySelectorAll('.tag-pill-btn')].every(b=>b.offsetHeight>=40)"),true)
   await capture('history')
   preview.faults.add('/api/battles:2')
   async function search(selector,value) {
@@ -54,7 +57,8 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   assert.deepEqual(preview.pageRequests,['/api/battles:1','/api/battles:2','/api/battles:2'])
   await click('.tag-filter-pills button:last-child')
   await wait('failed filter',"document.querySelector('.history-clean-list .empty-panel')")
-  await click('.tag-filter-pills button:first-child')
+  await click('.empty-panel button')
+  await wait('cleared filters',"document.querySelector('.tag-filter-pills button:first-child').getAttribute('aria-pressed')==='true' && !document.querySelector('.review-search input').value")
   await search(filter,'')
   await wait('all history records',"document.querySelectorAll('.history-row-item').length===53")
   await search(filter,'courtyard')
@@ -74,8 +78,9 @@ export async function exercise({go,wait,execute,click,preview,width,checkLayout,
   assert.equal(preview.attempts.length,0)
   await go('/task-9')
   await wait('first saved page',"document.querySelectorAll('.saved-item-box').length===50")
+  await checkLayout(width)
   await capture('saved')
-  // Every sample answer mentions a courtyard. Only the oldest title includes "archive".
+  // Only the oldest question includes archive.
   await search('.saved-answers-view input','Courtyard archive')
   await wait('saved page two',"document.querySelector('.saved-item-title')?.textContent.includes('Courtyard archive')")
   assert.deepEqual(preview.pageRequests,['/api/saved:1','/api/saved:2'])

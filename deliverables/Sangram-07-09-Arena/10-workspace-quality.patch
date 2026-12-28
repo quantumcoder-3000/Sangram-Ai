@@ -1,0 +1,429 @@
+diff --git a/frontend/src/main.jsx b/frontend/src/main.jsx
+--- a/frontend/src/main.jsx
++++ b/frontend/src/main.jsx
+@@ -6,6 +6,7 @@
+ import './styles/auth.css'
+ import './styles/dashboard.css'
+ import './styles/studio.css'
++import './styles/review.css'
+ 
+ ReactDOM.createRoot(document.getElementById('root')).render(
+   <React.StrictMode>
+diff --git a/frontend/src/layouts/DashboardLayout.jsx b/frontend/src/layouts/DashboardLayout.jsx
+--- a/frontend/src/layouts/DashboardLayout.jsx
++++ b/frontend/src/layouts/DashboardLayout.jsx
+@@ -33,6 +33,7 @@
+ export function DashboardLayout() {
+   const {user, logout, loading} = useAuth()
+   const [open, setOpen] = useState(false)
++  const filters = React.useMemo(() => new Map(), [user?.id])
+   const trigger = useRef(null)
+   const closeButton = useRef(null)
+   const restoreFocus = useRef(false)
+@@ -123,7 +124,7 @@
+         <span className="aw-beta">Free beta</span>
+         <Link to="/app/settings/profile" className="aw-avatar" aria-label="Your profile">{user.name?.[0] || 'A'}</Link>
+       </header>
+-      <main className="aw-main"><Outlet/></main>
++      <main className="aw-main"><Outlet key={user.id} context={{ filters }}/></main>
+     </div>
+   </div>
+ }
+diff --git a/frontend/src/pages/app/ReviewSearch.jsx b/frontend/src/pages/app/ReviewSearch.jsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/pages/app/ReviewSearch.jsx
+@@ -0,0 +1,35 @@
++import React, { useRef, useState, useEffect } from 'react';
++import { useLocation, useOutletContext } from 'react-router-dom';
++
++// Retain only the last visit per list in this mounted workspace. Never put
++// questions in URLs, browser history state, analytics or persistent storage.
++export function useReviewFilters() {
++  const { key, pathname } = useLocation();
++  const cache = useOutletContext()?.filters;
++  const previous = cache?.get(pathname);
++  const saved = previous?.key === key ? previous : null;
++  const [search, setSearch] = useState(saved?.search || '');
++  const [selectedStatus, setSelectedStatus] = useState(saved?.selectedStatus || 'All');
++  useEffect(() => {
++    cache?.set(pathname, { key, search, selectedStatus });
++  }, [cache, key, pathname, search, selectedStatus]);
++  return { search, setSearch, selectedStatus, setSelectedStatus };
++}
++
++export function ReviewSearch({ label, placeholder, search, setSearch, inputRef }) {
++  const local = useRef(null);
++  const ref = inputRef || local;
++  function clear() {
++    setSearch('');
++    ref.current.focus();
++  }
++  return <div className="review-search">
++    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
++      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
++    </svg>
++    <input ref={ref} aria-label={label} placeholder={placeholder} value={search}
++      onChange={e => setSearch(e.target.value)}
++      onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}/>
++    {search && <button type="button" onClick={clear} aria-label="Clear search">×</button>}
++  </div>;
++}
+diff --git a/frontend/src/pages/app/HistoryPage.jsx b/frontend/src/pages/app/HistoryPage.jsx
+--- a/frontend/src/pages/app/HistoryPage.jsx
++++ b/frontend/src/pages/app/HistoryPage.jsx
+@@ -1,18 +1,18 @@
+-import React, { useState } from 'react';
++import React from 'react';
++import { ReviewSearch, useReviewFilters } from './ReviewSearch';
+ import { usePagedRecords } from './usePagedRecords';
+ import { Link } from 'react-router-dom';
+ import { battlesApi } from '../../services/api';
+ import { Button } from '../../components/common/Button';
+ 
+ export const HistoryPage = () => {
+-  const [search, setSearch] = useState('');
+-  const [selectedStatus, setSelectedStatus] = useState('All');
++  const { search, setSearch, selectedStatus, setSelectedStatus } = useReviewFilters();
+   const term = search.trim().toLowerCase();
+   const { items: battles, loading, error, more, hasMore } =
+     usePagedRecords(battlesApi.history, Boolean(term) || selectedStatus !== 'All');
+ 
+   const statuses = [
+-    { id: 'All', label: 'All battles' },
++    { id: 'All', label: 'All' },
+     { id: 'pending', label: 'Pending' },
+     { id: 'running', label: 'Running' },
+     { id: 'completed', label: 'Completed' },
+@@ -26,28 +26,19 @@
+   });
+ 
+   return (
+-    <div className="history-page-view">
++    <div className="history-page-view review-page">
+       <div className="page-header-row">
+         <div>
+-          <h1 className="page-title">Battle History & Logs</h1>
+-          <p className="page-sub">Review past multi-model dialectic sessions and synthesis records.</p>
++          <h1 className="page-title">Battle history</h1>
+         </div>
+-        <Link className="btn btn-primary" to="/app/arena">⚔ New Battle</Link>
++        <Link className="btn btn-primary review-new" to="/app/arena">+ New battle</Link>
+       </div>
+ 
+       {/* Filter and Search Bar */}
+       <div className="filter-search-bar mt-6">
+-        <div className="search-box-wrap">
+-          <input
+-            type="text"
+-            className="clean-input"
+-            aria-label="Search battle history"
+-            placeholder="Search battles by dilemma topic, model, or keyword..."
+-            value={search}
+-            onChange={(e) => setSearch(e.target.value)}
+-          />
+-        </div>
+-        <div className="tag-filter-pills">
++        <ReviewSearch label="Search battle history" placeholder="Search by question or model"
++          search={search} setSearch={setSearch}/>
++        <div className="tag-filter-pills" role="group" aria-label="Battle status">
+           {statuses.map(({ id, label }) => (
+             <button
+               key={id}
+@@ -62,10 +53,15 @@
+         </div>
+       </div>
+ 
+-      {/* Clean History List */}
++      <p role="status" className="review-count">
++        {loading ? 'Searching history…' : filtered.length + (filtered.length === 1 ? ' battle' : ' battles') + (hasMore ? ' shown' : '')}
++      </p>
+       <div className="history-clean-list mt-6">
+         {!hasMore && filtered.length === 0 ? (
+           <div className="empty-panel text-center py-8">
++            {battles.length > 0 && <button className="btn" onClick={() => {
++              setSearch(''); setSelectedStatus('All');
++            }}>Clear filters</button>}
+             <p className="text-muted">{battles.length ? 'No battles match these filters.' : 'No battles yet.'}</p>
+           </div>
+         ) : (
+@@ -73,7 +69,10 @@
+             <div key={b.id} className="history-row-item">
+               <div className="history-row-main">
+                 <div className="history-meta-bar">
+-                  <span className="clean-topic-badge">{b.topic || 'General'}</span>
++                  <span className="review-state" data-status={b.status}>
++                    {statuses.find(s => s.id === b.status)?.label || 'Unknown'}
++                  </span>
++                  {b.topic && <span>{b.topic}</span>}
+                   <span className="clean-date-text">
+                     {new Date(b.date).toLocaleDateString(undefined, {
+                       year: 'numeric',
+@@ -81,22 +80,18 @@
+                       day: 'numeric'
+                     })}
+                   </span>
+-                  {b.consensusScore && (
++                  {b.consensusScore != null && (
+                     <span className="consensus-pill">★ {b.consensusScore}% Consensus</span>
+                   )}
+                 </div>
+ 
+-                <h3 className="history-item-title">
+-                  <Link to={`/app/arena/${encodeURIComponent(b.id)}`}>{b.title}</Link>
+-                </h3>
++                <h2 className="history-item-title">
++                  <Link to={`/app/arena/${encodeURIComponent(b.id)}`}>{b.title || 'Untitled battle'}</Link>
++                </h2>
+                 <p className="history-item-summary">{b.summary}</p>
+               </div>
+ 
+-              <div className="history-row-actions">
+-                <Link className="btn btn-outline btn-sm" to={`/app/arena/${encodeURIComponent(b.id)}`}>
+-                  Open Battle →
+-                </Link>
+-              </div>
++              <span aria-hidden="true" className="review-arrow">→</span>
+             </div>
+           ))
+         )}
+diff --git a/frontend/src/pages/app/SavedAnswersPage.jsx b/frontend/src/pages/app/SavedAnswersPage.jsx
+--- a/frontend/src/pages/app/SavedAnswersPage.jsx
++++ b/frontend/src/pages/app/SavedAnswersPage.jsx
+@@ -1,5 +1,6 @@
+ import React, { useState, useRef } from 'react';
+ import { usePagedRecords } from './usePagedRecords';
++import { ReviewSearch, useReviewFilters } from './ReviewSearch';
+ import './savedActions.css';
+ import { Link } from 'react-router-dom';
+ import { savedApi } from '../../services/api';
+@@ -7,7 +8,7 @@
+ import { Button } from '../../components/common/Button';
+ 
+ export const SavedAnswersPage = () => {
+-  const [search, setSearch] = useState('');
++  const { search, setSearch } = useReviewFilters();
+   const term = search.trim().toLowerCase();
+   const { items, hasMore, loading, error, more, reset } = usePagedRecords(savedApi.page, Boolean(term));
+   const { showToast } = useToast();
+@@ -56,27 +57,18 @@
+   );
+ 
+   return (
+-    <div className="saved-answers-view">
++    <div className="saved-answers-view review-page">
+       <div className="page-header-row">
+         <div>
+-          <h1 className="page-title">Saved Answers & ADRs</h1>
+-          <p className="page-sub">
+-            Find an answer, copy it or reopen the debate behind it.
+-          </p>
++          <h1 className="page-title">Saved answers</h1>
+         </div>
+       </div>
+ 
+-      <div className="search-bar-wrap mt-6">
+-        <input
+-          type="text"
+-          className="clean-input"
+-          ref={searchBox}
+-          aria-label="Search saved answers"
+-          placeholder="Search by question, answer or model…"
+-          value={search}
+-          onChange={(e) => setSearch(e.target.value)}
+-        />
+-      </div>
++      <ReviewSearch label="Search saved answers" placeholder="Search questions or answers"
++        search={search} setSearch={setSearch} inputRef={searchBox}/>
++      <p role="status" className="review-count">
++        {loading ? 'Searching saved answers…' : filtered.length + (filtered.length === 1 ? ' answer' : ' answers') + (hasMore ? ' shown' : '')}
++      </p>
+ 
+       <div className="saved-clean-list mt-6">
+         {!hasMore && filtered.length === 0 ? (
+@@ -88,7 +80,7 @@
+             <div key={item.id} className="saved-item-box">
+               <div className="saved-box-header">
+                 <div>
+-                  <h3 className="saved-item-title">{item.question}</h3>
++                  <h2 className="saved-item-title">{item.question}</h2>
+                 </div>
+                 <button
+                   type="button"
+@@ -98,7 +90,9 @@
+                   aria-label={'Remove saved answer for ' + item.question}
+                   aria-haspopup="dialog"
+                 >
+-                  ✕
++                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true">
++                    <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
++                  </svg>
+                 </button>
+               </div>
+ 
+@@ -108,7 +102,7 @@
+ 
+               <div className="saved-box-footer">
+                 <span className="models-mini-tag">
+-                  Models: {item.fighters?.join(', ')}
++                  {item.fighters?.join(' · ')}
+                 </span>
+                 <div className="saved-footer-actions">
+                   <Button variant="outline" size="sm" disabled={!item.finalAnswer} onClick={() => handleCopy(item.finalAnswer)}>
+diff --git a/frontend/src/pages/app/ArenaViewPage.jsx b/frontend/src/pages/app/ArenaViewPage.jsx
+--- a/frontend/src/pages/app/ArenaViewPage.jsx
++++ b/frontend/src/pages/app/ArenaViewPage.jsx
+@@ -128,9 +128,9 @@
+   const copyAnswer = async () => {
+     try {
+       await navigator.clipboard.writeText(battle.finalAnswer)
+-      showToast('Synthesis copied.', 'success')
++      showToast('Recommendation copied.', 'success')
+     } catch {
+-      showToast('Could not copy the synthesis.', 'error')
++      showToast('Copy unavailable. Select the recommendation and copy it manually.', 'error')
+     }
+   }
+ 
+@@ -144,15 +144,16 @@
+       </div>
+       <Link to="/app/arena" className="studio-secondary"><StudioIcon name="plus" size={16} />New debate</Link>
+     </div>
+-    {!running && <section className="synthesis-column mt-6" style={{maxWidth: "76ch", marginInline: "auto"}} aria-labelledby="studio-synthesis-title">
++    {!running && <section className="synthesis-column mt-6" aria-labelledby="studio-synthesis-title">
+         <div className="synthesis-verdict-card">
+-          <div className="verdict-card-top"><span className="verdict-tag">{`Sangram AI · Edited by ${battle.fighters[0]?.name || 'the first participant'}`}</span></div>
+           <h2 className="verdict-card-title" id="studio-synthesis-title">Recommendation</h2>
++          <div className="verdict-card-top"><span className="verdict-tag">{`Edited by ${battle.fighters[0]?.name || 'the first participant'}`}</span></div>
+           <div className="verdict-text-box"><p>{battle.finalAnswer || 'No recommendation was returned.'}</p></div>
+           {battle.agreement?.score != null && <p className="text-muted">Agreement score: {battle.agreement.score}{battle.agreement.note ? ` · ${battle.agreement.note}` : ''}</p>}
+           <div className="verdict-actions-row">
+             <Button variant="primary" className="w-full" onClick={saveToLibrary} loading={saving} disabled={saved || running || !battle.finalAnswer}>{saved ? 'Saved' : 'Save answer'}</Button>
+             <Button variant="outline" className="w-full mt-2" onClick={copyAnswer} disabled={!battle.finalAnswer}>Copy recommendation</Button>
++            {saved && <Link className="review-saved" to="/app/saved">View saved answers →</Link>}
+           </div>
+         </div>
+       </section>}
+diff --git a/frontend/src/styles/review.css b/frontend/src/styles/review.css
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/styles/review.css
+@@ -0,0 +1,118 @@
++.aw-shell :is(.review-page,.studio-battle) {
++  --studio-panel:var(--aw-panel); --studio-line:var(--aw-line);
++  --studio-accent:var(--aw-mint); --bg-card:var(--aw-panel);
++  --border:var(--aw-line); --text-muted:var(--aw-muted);
++  max-width:880px; margin-inline:auto; overflow-wrap:anywhere;
++}
++.aw-shell :is(.review-page,.studio-battle) :focus-visible {
++  outline:2px solid var(--aw-mint); outline-offset:3px;
++}
++.aw-shell :is(.review-page,.studio-battle) :is(.btn,.studio-secondary) {
++  min-height:42px; padding:9px 15px; font-size:14px; line-height:1.4;
++  border:1px solid #474b51; border-radius:10px; background:transparent;
++  color:var(--aw-text); box-shadow:none; white-space:normal;
++}
++.aw-shell :is(.review-page,.studio-battle) :is(.btn,.studio-secondary):hover { background:#303438 }
++.aw-shell .review-page .review-new, .aw-shell .studio-battle .verdict-actions-row button:first-child {
++  background:var(--aw-mint); color:#0b2523; border-color:transparent; font-weight:600;
++}
++.aw-shell .review-page .review-new:hover, .aw-shell .studio-battle .verdict-actions-row button:first-child:hover { background:#98f4e5 }
++.review-page .page-header-row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:0 0 24px }
++.aw-shell .review-page .page-title,.aw-shell .studio-battle .war-room-heading {
++  font:600 clamp(23px,3vw,32px)/1.22 "Segoe UI",Arial,sans-serif;
++  letter-spacing:-.035em; margin:0; color:var(--aw-text);
++}
++.review-page .review-new { flex-shrink:0 }
++.review-page .review-search {
++  display:flex; align-items:center; gap:10px; padding:0 5px 0 14px;
++  color:var(--aw-muted); background:var(--aw-panel); border:1px solid #40444b; border-radius:12px;
++}
++.review-page .review-search:focus-within { border-color:var(--aw-mint); box-shadow:0 0 0 3px #72e6d415 }
++.aw-shell .review-search input {
++  flex:1; min-width:0; height:46px; font:inherit; font-size:16px; color:var(--aw-text);
++  background:none; border:none; padding:0; outline:none; box-shadow:none;
++}
++.review-search input::placeholder { color:var(--aw-muted); opacity:1 }
++.review-search button,.review-page .remove-cross-btn {
++  display:grid; place-items:center; width:42px; height:42px; flex-shrink:0;
++  border-radius:9px; color:var(--aw-muted); font-size:22px; cursor:pointer;
++}
++.review-page .tag-filter-pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px }
++.review-page .tag-pill-btn {
++  cursor:pointer; color:#c5c9d0; font:500 14px/1.25 "Segoe UI",Arial,sans-serif; padding:8px 14px;
++  min-height:40px; border-radius:10px; border:1px solid transparent;
++}
++.review-page .tag-pill-btn:hover,.review-search button:hover { background:#26282b; color:white }
++.review-page .tag-pill-btn[aria-pressed=true],.aw-shell .studio-battle .stage-step-btn.active {
++  background:#1a3331; border-color:#34615a; color:var(--aw-mint);
++}
++.review-page .review-count { margin:22px 0 10px; font-size:13px; color:var(--aw-muted); font-variant-numeric:tabular-nums }
++.aw-shell .review-page :is(.history-clean-list,.saved-clean-list,.filter-search-bar) { margin:0 }
++.review-page .history-clean-list { display:grid; gap:0; grid-template-columns:minmax(0,1fr); border-top:1px solid var(--aw-line) }
++.review-page .history-row-item {
++  position:relative; gap:12px; padding:20px 4px; border:none; border-bottom:1px solid var(--aw-line);
++  background:none; border-radius:0; min-width:0;
++}
++.review-page .history-row-main { min-width:0 }
++.review-page .history-meta-bar { flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--aw-muted); margin-bottom:7px }
++.review-page .clean-date-text { color:inherit; font-size:inherit }
++.review-page .review-state { display:inline-flex; align-items:center; gap:7px; font-weight:500; color:#e3c792 }
++.review-state::before { content:""; width:6px; height:6px; background:currentColor; border-radius:50% }
++.review-state[data-status=completed] { color:var(--aw-mint) }
++.review-state[data-status=failed] { color:#ffacaa }
++.review-state[data-status=running] { color:#bcaffb }
++.review-page :is(.history-item-title,.saved-item-title) { font:600 18px/1.38 "Segoe UI",Arial,sans-serif; letter-spacing:-.015em; margin:0 }
++.review-page .history-item-title a::after { content:""; position:absolute; inset:0 }
++.review-page .history-item-title a:focus-visible::after { outline:2px solid var(--aw-mint); border-radius:6px }
++.review-page .review-arrow { font-size:22px; color:var(--aw-muted) }
++.review-page .history-row-item:is(:hover,:focus-within) :is(a,.review-arrow) { color:var(--aw-mint) }
++.review-page .history-item-summary {
++  margin-top:6px; color:#b8bdc6; font-size:14px; line-height:1.55;
++  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
++}
++.review-page .history-clean-list > :is(button,p) { margin:18px auto }
++.aw-shell .review-page .empty-panel { background:var(--aw-panel); border:0; padding:32px 12px; text-align:center }
++.review-page .empty-panel button { margin-bottom:12px }
++.review-page .saved-item-box,.aw-shell .studio-battle :is(.synthesis-verdict-card,.debate-round-box),.aw-shell .review-page dialog {
++  padding:clamp(16px,2vw,26px); border:1px solid var(--aw-line); border-radius:16px; background:var(--aw-panel);
++}
++.review-page .saved-item-box { gap:14px }
++.review-page .saved-box-header { gap:12px }
++.review-page .remove-cross-btn { margin:-8px -8px 0 0 }
++.review-page .remove-cross-btn:hover { background:#412426; color:#ffb4b4 }
++.aw-shell .review-page dialog button:last-child { color:#ffb5b5; border-color:#995a5a }
++.review-page .saved-box-footer { border-top:1px solid var(--aw-line); padding-top:14px; color:var(--aw-muted); font-size:13px }
++.aw-shell .studio-battle .war-room-header-bar {
++  padding:0; background:none; border:0; gap:16px; align-items:flex-start; flex-wrap:nowrap; margin-bottom:24px;
++}
++.aw-shell .studio-battle .header-bar-left { display:grid; gap:12px; min-width:0 }
++.studio-battle .war-room-header-bar .studio-secondary { flex-shrink:0 }
++.studio-battle .header-bar-left .status-indicator-pill { padding:0; background:none; color:var(--aw-mint); justify-self:start }
++.studio-battle .verdict-card-title { margin:0 0 4px; font-size:20px; letter-spacing:-.02em }
++.studio-battle .verdict-card-top { margin-bottom:18px }
++.studio-battle .verdict-tag { color:var(--aw-muted); font:400 13px/1.45 "Segoe UI",Arial,sans-serif; letter-spacing:0; text-transform:none }
++.aw-shell .studio-battle .verdict-text-box,.review-page .saved-box-verdict {
++  color:#e1e4e9; line-height:1.7; font-size:16px; margin:0; padding:0; background:none;
++}
++.studio-battle .verdict-actions-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:22px }
++.studio-battle .review-saved { color:var(--aw-mint); font-size:14px; padding:10px }
++.studio-battle .verdict-actions-row .btn { margin:0; width:auto }
++.studio-battle details { margin-top:18px }
++.studio-battle summary { font-size:16px; font-weight:500; min-height:48px }
++.studio-battle summary::marker { color:var(--aw-mint) }
++.studio-battle .debate-rounds-stack { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:14px }
++.studio-battle .stage-step-btn { min-height:42px; border-radius:10px; background:var(--aw-panel); font-size:14px }
++.studio-battle .round-speech-text { font-size:16px; line-height:1.65 }
++.studio-battle .speaker-identity .speaker-name { color:var(--aw-mint) }
++.studio-battle [data-speaker=B] .speaker-identity .speaker-name { color:#c5b4ff }
++@media(max-width:640px) {
++  .review-page .page-header-row { margin-bottom:16px; flex-wrap:wrap }
++  .review-page .tag-pill-btn { padding:7px 10px; min-height:44px }
++  .review-page .tag-filter-pills { gap:4px }
++  .aw-shell .studio-battle .war-room-header-bar { flex-wrap:wrap; margin-bottom:16px }
++  .studio-battle .verdict-actions-row .btn { flex:1 1 auto; min-height:44px }
++  .review-page .saved-footer-actions { width:100% }
++  .review-page .saved-footer-actions .btn { flex:1 1 auto; min-height:44px }
++  .review-page .history-row-item { padding:18px 0 }
++  .review-page :is(.history-item-title,.saved-item-title) { font-size:17px }
++}

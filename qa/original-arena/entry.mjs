@@ -22,7 +22,7 @@ const catalog = [
 ]
 let signedIn = false, hold = true, profileReads = 0
 const rejected = []
-const preview = manual ? (await import('../../deliverables/Sangram-07-09-Arena/preview/preview.mjs')).createPreview() : null
+const preview = manual ? (await import('../../deliverables/Sangram-07-09-Arena/preview/preview.mjs')).createPreview({stress:true}) : null
 const app = preview?.server ?? createServer((req,res) => {
   const path = new URL(req.url, 'http://localhost').pathname
   res.setHeader('Cache-Control','no-store')
