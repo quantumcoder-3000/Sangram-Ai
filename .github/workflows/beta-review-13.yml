@@ -1,0 +1,66 @@
+name: Beta review 13
+on:
+  push:
+    branches: [codex/qa-original-arena]
+    paths:
+      - '.github/workflows/beta-review-13.yml'
+      - 'deliverables/Sangram-13-Site-Review/preview.mjs'
+      - 'deliverables/Sangram-13-Site-Review/review.mjs'
+      - 'deliverables/Sangram-13-Site-Review/Start-Sangram.cmd'
+permissions:
+  contents: read
+jobs:
+  review:
+    timeout-minutes: 12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: deliverables/Sangram-13-Site-Review
+      - uses: actions/checkout@v4
+        with:
+          ref: 6adc5dcc6ce1f8c779e8d1a6defa83c076a0218e
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Backend
+        working-directory: source/backend
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -m pytest -q
+      - name: Install frontend
+        if: ${{ !cancelled() }}
+        working-directory: source/frontend
+        run: npm ci --no-audit --no-fund
+      - name: Frontend tests
+        if: ${{ !cancelled() }}
+        working-directory: source/frontend
+        run: npm test
+      - name: Lint
+        if: ${{ !cancelled() }}
+        working-directory: source/frontend
+        run: npm run lint
+      - name: Production build
+        if: ${{ !cancelled() }}
+        working-directory: source/frontend
+        run: npm run build
+      - name: Browser review
+        if: ${{ !cancelled() }}
+        run: |
+          cp -R source/frontend/dist deliverables/Sangram-13-Site-Review/dist
+          node deliverables/Sangram-13-Site-Review/review.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Sangram-13-Local-Preview
+          retention-days: 30
+          path: |
+            deliverables/Sangram-13-Site-Review/dist/
+            deliverables/Sangram-13-Site-Review/preview.mjs
+            deliverables/Sangram-13-Site-Review/Start-Sangram.cmd
