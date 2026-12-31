@@ -259,10 +259,129 @@ def phone(t):
  for j in range(7):
   a=j*2.4
   star(g.g((410+j*13)*cos(a),390*sin(a),224,az=t*31),max(0,sin(t*5+j))*74)
+ dof(110-850*u,2.9,.041)
  if t>1.11:
   k=out(t,1.11,1.88);press=E(t,2.08,2.22)-E(t,2.22,2.37)
   cursor(960-771*k+860*u,805-661*k+1100*u,1.44,-21+20*k,press)
  if t>2.24:
   q=E(t,2.24,3.04)
   Group(-1450+3100*q,300-540*q,820,24-36*q,31-68*q,-65+78*q).draw(11,(1250,1400,93,.4,7*q),white,0,-1,plan(1))
- dof(110-850*u,2.9,.041)
+
+@lru_cache(None)
+def room():
+ im,d=tex(2010,1380,'#f5cee6')
+ for j in range(6):
+  x=70+j*366
+  d.rectangle((x-20,0,x+340,1060),fill='#ffc9ce')
+  d.rectangle((x,0,x+322,1027),fill='#fff9f3')
+  d.rectangle((x+18,0,x+320,994),fill='#f0f7ff')
+  for i in range(11):
+   d.rectangle((x+18,940-i*21,x+320,963-i*21),fill=(202+4*i,204+4*i,248))
+  d.rectangle((x+18,350,x+320,375),fill='#ffebd7')
+ for j in range(5):d.rectangle((0,1025+15*j,2010,1041+15*j),fill=['#fffcfa','#fff4ec','#ffaeb5','#d986a3','#e29db5'][j])
+ for j in range(7):
+  x=5+80*j
+  d.rectangle((x,634+30*j,x+75,1024),fill=[blue,'#ff826c','#f5a696','#b295e4','#ffc072','#fffaf4','#a1aedf'][j])
+  d.rectangle((x+5,717+30*j,x+70,727+30*j),fill=white)
+ return np.array(im.filter(ImageFilter.GaussianBlur(6)))
+@lru_cache(None)
+def keyboard():
+ im,d=tex(1400,550,'#ac9fa6',19)
+ keys=['1234567890-=','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']
+ for j in range(5):
+  n=14 if not j else 13
+  for i in range(n):
+   if j==4 and 4<=i<=8:continue
+   x=9+i*98+(0 if not j else 37)
+   y=j*108+11
+   d.rounded_rectangle((x,y,x+(578 if j==4 and i==3 else 89),y+93),11,fill='#211935')
+   d.rounded_rectangle((x,y,x+(578 if j==4 and i==3 else 89),y+83),12,fill='#453652')
+   if j<4 and 0<i<=len(keys[j]):words(d,(x+43,y+41),keys[j][i-1],font(26,'book'),white)
+ return np.array(im)
+def join(g,z):
+ g.g(-196,0,z).plane(logo,80);g.g(36,0,z).txt('SANGRAM AI',342,white,'black',0)
+def laptop(g,t,angle,press,boom,focus):
+ base=g.g(y=275,ax=90)
+ base.block(1130,731,32,37,'#decbd9',.54,.52,13)
+ base.g(y=-98,z=17).plane(keyboard(),968,377)
+ base.g(y=219,z=16).block(425,218,4,12,'#b8a8b6',.32,.4)
+ base.g(y=219,z=18).block(416,211,3,11,'#e6d3db',.3,.45)
+ base.g(y=365,z=5).block(214,4,12,2,'#93839d')
+ a=base.g(y=-343,z=29,ax=angle-90).g(y=-340)
+ a.block(1126,700,34,49,'#d0c2d3',.58,.66,14)
+ a.g(z=14).block(1113,692,19,42,'#161429',.35,.25)
+ a.g(z=25).block(1073,644,5,22,'#03050b',0,.01)
+ disc(a.g(y=-334,z=26),5,3,'#484259')
+ join(a.g(y=-248,s=.64),31)
+ a.g(y=-85,z=34).txt('TWO MINDS.',652,white,'anton',0)
+ for side,n,col in [(-1,'GPT-OSS 120B',blue),(1,'Qwen3.8 27B',gold)]:
+  m=a.g(side*243,42,41,s=out(t,3.48+.13*side,4.04+.13*side))
+  m.g(x=-171).obj(3,18,0,col,.09,.5)
+  m.g(x=22).txt(n,307,white,'book',-2)
+ k=a.g(0,185,69+118*focus-77*press,ax=focus*5,ay=-3*focus,s=(1-.10*press)*(1+.06*focus))
+ sh(k.g(0,21,-30),600,119,.66,.49,.08,'#4230a5')
+ k.block(623,140,55,69,'#9f91fa',.32,.8,22)
+ k.g(z=23).block(621,137,31,68,'#e1dafe' if not press else '#fcba42',.10,.5,14)
+ k.g(z=42).txt('Start a free battle',450,ink,'bold',-4)
+ for u,v,xx,yy in [(241,11,272,-20),(245,-20,272,-20),(272,-20,272,7)]:rod(k,u-4,v,xx-4,yy,6,ink,43)
+ if 5.92<t<6.44:
+  u=E(t,5.92,6.44)
+  for j in range(11):
+   aa=j*2*pi/11
+   star(k.g(185+cos(aa)*(72+197*u),sin(aa)*(72+197*u),57,az=aa*57),58*(1-u),gold if j%2 else white)
+def scissors(g):
+ for s in (-1,1):
+  a=g.g(z=7*s,az=s*16)
+  a.g(y=121).obj(2,49,15,'#ee5a48',.16,.94)
+  a.g(y=-78).block(29,321,11,13,'#d4d1da',.78,.95)
+ disc(g.g(z=17),16,14,'#ffb43a')
+def cans(g):
+ g.draw(13,(154,21,0,3.06,3.31),'#5b3eaa',.23,.9)
+ g.g(z=6).draw(13,(172,12,0,3.1,3.19),'#b1a5ff',.19,.8)
+ for s in (-1,1):
+  b=g.g(141*s,28,0,ax=11,ay=78*s,az=13*s)
+  disc(b,92,66,'#a38eff',17);b.g(z=-28).obj(2,65,34,'#33264b',.04,.18)
+  disc(b.g(z=33),64,13,'#d6cdf7',6,.55)
+def office(t):
+ startcol('#f7d0dd');enter=out(t,2.65,3.74);look=E(t,4.31,5.31);launch=E(t,7.02,7.81)
+ bend=E(t,5.35,7.15)
+ turn=E(t,7.62,9.67)
+ spin=turn*48
+ z=-240+1230*look-1330*launch+160*bend
+ y=54+236*(1-enter)-96*look+55*bend-27*launch
+ k=(.79 if narrow else 1.08)+.06*enter+(-.174 if narrow else -.08)*look
+ g=Group(247*(1-enter)+37*(1-look)-15*look,y,z,19-9*look+13*launch,29*(1-enter)+(-13+12*bend)*(1-launch)+32*turn,38*(1-enter)-5+7*bend+spin,k)
+ g.g(0,-378,-2020).plane(room(),5800,3160)
+ table=g.g(y=297,ax=90)
+ table.plane(surface(),5500,3550)
+ sh(table.g(22,45,3),1265,800,.51,.046,.085)
+ sh(table.g(609,106,5),396,540,.44,.4,.16)
+ sh(table.g(-692,11,6),480,362,.43,.38,.13)
+ fly=clip((t-7.36)/2.38);u=out(t,7.36,8.62)
+ press=E(t,5.77,5.93)-E(t,5.93,6.13)
+ lap=g.g(0,-145*u+490*fly**2,-137*u,ax=-21*u,ay=-54*u-240*fly*fly,az=-20*u-180*fly)
+ laptop(lap,t,90-96*pop(t,2.86,3.94),press,fly,look*(1-launch))
+ mug=table.g(746+186*u,-84+423*u,28+497*u-311*fly**2,ax=-242*fly,ay=22*u,az=-42+234*fly,s=1.32)
+ cup(mug)
+ table.g(-810,42,17,az=-15).plane(plan(1),429)
+ plant(table.g(-1022,-535,14,s=1.42))
+ cans(g.g(-768+357*u,115-782*u+530*fly*fly,149+731*u,-56+254*fly,24+280*fly,-33-195*fly,s=1.09))
+ pencil(g.g(-817+1289*u,250-641*u,264+494*u,ax=88+194*fly,ay=39-146*fly,az=48+303*fly,s=.9))
+ scissors(g.g(811-203*u,258-930*u+723*fly*fly,281+662*u,ax=90-199*fly,ay=24-369*fly,az=38-259*fly,s=.79))
+ for j in range(5):
+  a=j*2*pi/5+.2
+  if u>0:
+   Group(501*cos(a)*u*(1.4 if not narrow else .73),-550*u*sin(a)-69+81*fly,60+913*fly,40*sin(j+fly*6),42*cos(fly*6+j),81*j+232*fly,s=.31+fly*.27).draw(11,(345,354,36,.1,8*fly+j),white,0,-1,note(['?','Build','Test','$','Raise'][j],['#ffe880','#ffa789','#f9abf5'][j%3]))
+ dof(z-222+358*look+377*u,1.84,.052,4)
+ if 4.95<t<7.5:
+  p=out(t,4.95,5.85);a=E(t,6.37,7.52)
+  cursor(831-625*p+962*a,672-547*p+342*a,1.02,19-26*p,press)
+ if 4.45<t<7.67 and not narrow:
+  b=round(69*S*(E(t,4.45,5.18)-E(t,7,7.67)))
+  if b>0:frame[:b]=12;frame[-b:]=12
+ if t<3.06:
+  q=E(t,2.24,3.04)
+  Group(-1450+3100*q,300-540*q,820,24-36*q,31-68*q,-65+78*q).draw(11,(1250,1400,93,.4,7*q),white,0,-1,plan(1))
+ if t>9.05:
+  q=E(t,9.05,9.79)
+  Group(-1190+1190*q,496-496*q,412+695*q,39-45*q,-34+35*q,-115+116*q).draw(11,(1264,1480,58,.22,4*q),white,0,-1,sheet())
