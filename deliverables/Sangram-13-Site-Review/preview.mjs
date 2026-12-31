@@ -29,7 +29,7 @@ export function demo() {
     if(req.method==='POST'&&path==='/api/battles'&&req.headers.origin===origin){
       req.resume()
       state.posts++
-      if(state.blocked||state.race){state.blocked=true;state.race=false;return json({message:'All four free beta slots are in use.',details:limit},429)}
+      if(state.blocked||state.race){state.blocked=true;state.race=false;return json({message:'All four free beta slots are in use.',details:state.legacy?undefined:limit},429)}
       state.reads=0
       return json({battleId:'sample'},201)
     }
@@ -42,7 +42,7 @@ export function demo() {
       state.reads++
       return json(state.missing ? {...battle,finalAnswer:''} : state.missed&&state.reads===1 ? {...battle,status:'running',finalAnswer:'',messages:[]} : battle)
     }
-    if(path==='/api/battles/sample/events')return res.writeHead(200,{'Content-Type':'text/event-stream'}).end('event: battle.done\ndata: {"battleId":"sample"}\n\n')
+    if(path==='/api/battles/sample/events')return res.writeHead(200,{'Content-Type':'text/event-stream'}).end(state.broken ? ': disconnected\n\n' : 'event: battle.done\ndata: {"battleId":"sample"}\n\n')
     const routes={
       '/api/auth/config':{google_enabled:true,check_session:true,email_delivery:'paused',free_battles:true,sms_enabled:false},
       '/api/users/me/profile':{id:'example',name:'Preview',email:'test@example.org',preferences:{},email_verified:true,onboarding_completed:true},

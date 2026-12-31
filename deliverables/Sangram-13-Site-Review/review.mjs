@@ -81,11 +81,17 @@ try {
     await wait('motion','document.querySelector("video.studio-hero-motion-video")?.loop')
     assert.ok(await execute('return !/Pause motion|Resume motion|How It Works/.test(document.body.innerText)'))
     await checkLayout(width)
+    await frame('home',width)
     for(const path of ['features','how-it-works','models','about']){
       console.log('Guide',path)
       await go('/'+path)
       await wait(path,'document.querySelector(".sg-guide h1")')
       await checkLayout(width)
+      if(path==='models') {
+        await wait('models','document.querySelectorAll(".sg-models .sg-card").length===3')
+        await click('.sg-models .sg-card:last-child button:last-child')
+        assert.ok(await execute('return document.querySelector(".sg-match a").href.includes("m2=qwen27")'))
+      }
       if(path==='features'){
         await frame('features',width)
         for(const values of [[11,14,17],[9,6,3]]){
@@ -96,12 +102,15 @@ try {
     }
     await go('/nikhil-mahale.html')
     await wait('LinkedIn','document.querySelector(\'a[href*="linkedin.com/in/nikhil-chandrakant-mahale-189168307"]\')')
+    await go('/home#examples')
+    await wait('example anchor','Math.abs(document.querySelector("#examples")?.getBoundingClientRect().top-100)<110')
     await go('/capacity-demo')
-    await wait('blocked','document.querySelector(".sg-capacity") && document.querySelector(".aw-primary").disabled')
+    await wait('blocked','document.querySelector(".sg-capacity") && !document.querySelector(".aw-primary")')
     await checkLayout(width)
     await attach('question','When should a startup split into microservices?')
     await click('.aw-add')
     await attach('context','We have a small team.')
+    await execute("document.querySelector('.sg-capacity').scrollIntoView({block:'start',behavior:'instant'})")
     await frame('capacity',width)
     assert.equal(state.posts,start)
     state.blocked=false
@@ -109,6 +118,7 @@ try {
     await wait('available','!document.querySelector(".sg-capacity")')
     assert.equal(state.posts,start)
     await click('.aw-consent input')
+    state.legacy=width===390
     state.race=true
     await click('.aw-primary')
     await wait('quota race','document.querySelector(".sg-capacity")')
@@ -117,13 +127,20 @@ try {
     state.blocked=false
     state.missed=true
     await click('.sg-capacity-actions button')
-    await wait('retry','!document.querySelector(".aw-primary").disabled')
+    await wait('retry','document.querySelector(".aw-primary")?.disabled === false')
     await click('.aw-primary')
     await wait('recover','document.querySelector(".verdict-text-box")?.innerText.includes("Prewritten example")')
     assert.equal(state.reads,2)
     assert.equal(state.posts,start+2)
     await checkLayout(width)
+    await execute("window.scrollTo({top:0,behavior:'instant'})")
     await frame('answer',width)
+    state.reads=0
+    state.broken=true
+    await go('/app/arena/sample')
+    await wait('disconnect recovery','document.querySelector(".verdict-text-box")?.innerText.includes("Prewritten example")')
+    assert.equal(state.reads,2)
+    state.broken=false
     state.missing=true
     await go('/app/arena/sample')
     await wait('empty answer','document.body.innerText.includes("No recommendation") && !document.querySelector(".verdict-text-box")')

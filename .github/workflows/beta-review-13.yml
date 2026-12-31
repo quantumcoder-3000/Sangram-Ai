@@ -20,7 +20,7 @@ jobs:
           sparse-checkout: deliverables/Sangram-13-Site-Review
       - uses: actions/checkout@v4
         with:
-          ref: 6adc5dcc6ce1f8c779e8d1a6defa83c076a0218e
+          ref: 319b4286e738951a1de6596139c5b4ace627e1d4
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
