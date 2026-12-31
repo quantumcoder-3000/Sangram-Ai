@@ -20,7 +20,7 @@ jobs:
           sparse-checkout: deliverables/Sangram-13-Site-Review
       - uses: actions/checkout@v4
         with:
-          ref: 319b4286e738951a1de6596139c5b4ace627e1d4
+          ref: 24ad0dc00b614feeb241543d8f8b996dbf668884
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -33,7 +33,7 @@ jobs:
         working-directory: source/backend
         run: |
           python -m pip install -q -r requirements.txt
-          python -m pytest -q
+          python -m pytest -q -rs
       - name: Install frontend
         if: ${{ !cancelled() }}
         working-directory: source/frontend

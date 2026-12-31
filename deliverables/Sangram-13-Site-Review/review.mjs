@@ -74,6 +74,7 @@ try {
       params:{width,height,deviceScaleFactor:1,mobile:false}})
     console.log('Checking',width,height)
 
+    let pdf
     const start=state.posts
     state.missing=state.missed=false
     await go('/home')
@@ -94,6 +95,7 @@ try {
       }
       if(path==='features'){
         await frame('features',width)
+        if(width===1440) pdf=(await command(session+'/goog/cdp/execute',{cmd:'Page.printToPDF',params:{pageRanges:'1'}})).data
         for(const values of [[11,14,17],[9,6,3]]){
           assert.deepEqual(await execute('return Array.from(document.querySelectorAll(".sg-research strong"),el=>parseInt(el.textContent))'),values)
           if(values[0]===11)await click('.sg-metric button:last-child')
@@ -107,6 +109,18 @@ try {
     await go('/capacity-demo')
     await wait('blocked','document.querySelector(".sg-capacity") && !document.querySelector(".aw-primary")')
     await checkLayout(width)
+    if(pdf) {
+      await execute(`const transfer=new DataTransfer()
+        transfer.items.add(new File([Uint8Array.from(atob(arguments[0]),c=>c.charCodeAt(0))],'page.pdf',{type:'application/pdf'}))
+        const el=document.querySelector('input[aria-label="File for question"]')
+        el.files=transfer.files
+        el.dispatchEvent(new Event('change',{bubbles:true}))`,pdf)
+      await wait('PDF text extraction','document.querySelector(".sg-excerpt textarea")?.value.includes("debate")')
+      await execute('document.querySelector(".sg-excerpt textarea").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
+      await wait('cancel returns focus','document.activeElement.matches(".sg-attach") && !document.querySelector(".sg-excerpt")')
+      console.log('PASS browser PDF extraction and Escape focus')
+    }
+    await wait('suggestions','document.querySelector(".aw-suggestions button")')
     await attach('question','When should a startup split into microservices?')
     await click('.aw-add')
     await attach('context','We have a small team.')
