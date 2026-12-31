@@ -1,0 +1,39 @@
+name: Render Sangram AI spot
+on:
+  push:
+    branches: [codex/arena-motion]
+    paths: [motion/export.py]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        cut: [YouTube, Reels, Square]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            motion
+            frontend/public
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install rendering dependencies
+        run: python -m pip install numpy pillow opencv-python-headless scipy imageio-ffmpeg
+      - name: Render and validate
+        working-directory: motion
+        run: |
+          g++ -std=c++17 -O3 -ffast-math -march=native -fPIC -shared engine.cpp -o director.so
+          python -u export.py ${{ matrix.cut }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sangram-AI-${{ matrix.cut }}
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+          path: motion/Sangram-AI-*.mp4
