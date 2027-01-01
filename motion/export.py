@@ -23,9 +23,8 @@ def encode(name,frames,audio=False):
  assert abs(cap.get(5)-24)<.001
  print('verified',name,W,H,frames,'frames')
  cap.release()
-def sample(i):
- phone(i/24)
- return finish(i)
-overview([.3,1.67,2.5],3)
-init(mode,360)
-encode('Sangram-AI-camera-test.mp4',65)
+def sample(i):return render(i)
+overview([.42,1.8,2.59,3.17,4.15,5.03,5.81,6.61,7.55,8.51,9.93,10.92,11.95,12.71,13.50,13.93,14.41,15.00,16.03,16.96,17.83,18.65,19.82,20.57,21.52,22.17,22.78,23.24,24.18,25.65],6 if mode=='v' else 5 if mode=='s' else 3)
+init(mode,270)
+def sample(i):return render(i*5)
+encode('Sangram-AI-motion-test.mp4',127)
