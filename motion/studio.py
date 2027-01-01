@@ -385,3 +385,310 @@ def office(t):
  if t>9.05:
   q=E(t,9.05,9.79)
   Group(-1190+1190*q,496-496*q,412+695*q,39-45*q,-34+35*q,-115+116*q).draw(11,(1264,1480,58,.22,4*q),white,0,-1,sheet())
+
+@lru_cache(None)
+def sheet():
+ im,d=tex(1740,1890,'#fffdf6',5)
+ for y in range(26,1890,42):
+  for x in range(28,1740,42):d.ellipse((x,y,x+4,y+4),fill='#d2cdda')
+ for j in range(3):
+  x=665+j*199;y=412+38*(j%2)
+  d.ellipse((x-32,y-32,x+32,y+32),outline='#4596ff',width=7)
+  d.arc((x-68,y+38,x+68,y+140),178,356,fill='#4596ff',width=8)
+ for j in range(3):
+  d.ellipse((694+j*116,1395+j*24,799+j*116,1500+j*24),outline='#ff9f19',width=9)
+  words(d,(746+j*116,1447+j*24),'$',font(69,'pen'),'#ff9f19')
+ return np.array(im)
+@lru_cache(None)
+def scribble(col,wide):
+ im,d=tex(1480,160)
+ p=[(i,71+int(.000062*(i-840)**2+5*sin(i/50)+sin(i/6))) for i in range(8,1450)]
+ d.line(p,fill=col,width=13,joint='curve')
+ if wide:d.line([(i,104+round(3*sin(i/61)-.045*(i-800))) for i in range(178,1300)],fill=col,width=6)
+ return np.array(im)
+def underline(g,q,col,wide):
+ if q<.01:return
+ a=scribble(col,wide)
+ g.g((q-1)*303,0,2).plane(np.ascontiguousarray(a[:,:max(3,int(q*1480))]),606*q,67)
+def glove(g,col,alt):
+ # Folded leather, inner thumb, wrapped cuff and piped seam
+ g.g(-165,3,-10,az=-1).block(184,282,184,52,alt,.06,.58,51)
+ g.g(-174,1,9,az=-2).block(155,275,189,49,col,.12,.51,38)
+ g.g(-181,2,105,az=-2).block(123,153,12,18,'#fff8f1',.15,.55)
+ g.g(-181,1,114,az=-2).plane(logo,95)
+ g.g(-262,3,-4,ay=90).obj(2,110,12,alt,.08,.59)
+ g.g(90,-18,0,az=1).draw(10,(454,199,171,0,0),col,.12,1.05)
+ oval(g.g(53,122,68,az=-15),151,64,88,alt,.11,.69)
+ oval(g.g(62,118,83,az=-15),142,65,80,col,.14,.82)
+ for j in range(7):
+  rod(g,-247,-77+j*25,-247,-64+j*25,2.5,white,90)
+def flybits(t,x,y,s,level=1):
+ for i in range(49):
+  a=i*2.4+1.1
+  m=.55+.33*sin(i*314)+.13*cos(i*7)
+  b=t*(1.1+m*.7)
+  if b>=1 or b<=0:continue
+  u=1-(1-b)**2
+  length=966*(.54+m*.88)*s
+  g=Group(x+cos(a)*length*u,y+sin(a)*length*u+b*b*548-112*b,490*b,ax=481*b+i*11,ay=323*b-i*29,az=521*b+i,s=level*(1-b**3))
+  if i%4:g.block(37,14,5,2,[gold,'#ff534c',blue,'#c5a1ff'][i%4],.29,.68)
+  else:star(g,66,gold)
+def sketch(t):
+ startcol('#ebc6ec')
+ zoom=E(t,10.27,11.51)
+ fight=E(t,12.64,13.49)
+ impact1=exp(-((t-13.91)/.098)**2);impact2=exp(-((t-14.88)/.10)**2);impact=impact1+impact2
+ whiteout=E(t,15.26,15.71)
+ scale=1.06 if not narrow else (1 if ver else .83)
+ u=E(t,9.72,10.66)
+ v=E(t,11.05,11.64)
+ x=-(-295+606*u)*(1-zoom)
+ g=Group(x,61*(1-zoom),1300*(1-zoom)-150*zoom-490*fight,19*(1-zoom),-9*(1-zoom),-23+382*zoom+12*fight+7*impact,scale+impact*.1)
+ g.g(z=-38).plane(surface(),5480)
+ for j in (-1,1):
+  a=g.g(j*909,-64,-27,az=18*j)
+  sh(a.g(38,53,-7),770,857,.25,.04,.04);a.plane(plan(int(j>0)),770)
+ sh(g.g(46,41,-18),1504,1637,.32,.025,.038)
+ g.plane(sheet(),1510)
+ for j in (0,1):
+  b=g.g(0,-175+j*410,9,az=1-j*4)
+  b.g(y=-133).txt(['Small team','Funding'][j],362 if not j else 295,['#2266ef','#d46013'][j],'bold',-4)
+  b.g(z=2).txt(['Test demand quickly','Buy time to build'][j],852 if not j else 753,ink,'pen',-2)
+  underline(b.g(y=93,z=2),u if not j else v,red,not j)
+ for j in range(6):
+  s=1 if j%2==0 else -1
+  dx=(682+54*(j//4))*s
+  p=clip((t-12.98)/1.36)
+  y=-513+(j//2)*511
+  k=g.g(dx+425*s*p,y+322*sin(3*j)*p,34+550*p,20*p*j,214*p,-16+17*(j%3)+264*p*j)
+  sh(k.g(12,17,-16),240,230,.29,.03,.06)
+  k.draw(11,(247,235,21,.01,2.1+9*p+j),white,0,-1,note(['$','?','pitch','test','time','cost'][j],['#ffde81','#ffa6b1','#9cb7ff'][j%3]))
+ place=E(t,10.59,11.06)
+ px=-296+608*(u*(1-place)+place*v)+71*sin(place*pi)+990*E(t,11.58,12.94)
+ py=-70+409*place-124*sin(place*pi)-567*E(t,11.58,12.94)
+ mark=g.g(px,py,27+126*sin(place*pi),ax=42+14*sin(6*place),ay=41-14*zoom,az=18*zoom,s=1.15+.31*zoom)
+ sh(g.g(px+98,py-153,18,az=32),66,449,.22,.43,.43)
+ pencil(mark)
+ if t>12.69:
+  enter=E(t,12.77,13.57)
+  backdrop=g.g(z=120)
+  plane(backdrop,2190,2480,'#fff6e8',op=enter*.9)
+  gg=Group(y=80-389*enter-591*whiteout,z=160,az=-5+6*enter,s=enter)
+  gg.g(y=-30).txt('4 ROUNDS',665 if narrow else 850,ink,'anton',0)
+  for side in (-1,1):
+   d=(1-enter)*930+143+65*sin(7*t)
+   l=E(t,13.62,13.91)-E(t,13.91,14.23)+E(t,14.51,14.88)-E(t,14.88,15.29)
+   size=(.79 if narrow else 1.07)+.09*impact+.09*E(t,14.2,14.86)
+   distance=305*size+(1-l)*d+whiteout*680
+   a=Group(side*distance,54+side*84*sin((t-13.91)*3.245)+58*impact,15+83*impact+42*side*sin(t*4),ax=side*(16-36*l),ay=-4*side,az=side*(13*(1-l)+3)*sin(t*7),s=size)
+   if side>0:a.M[:,0]*=-1
+   sh(Group(side*distance,154,-260),563*size,355*size,.33,.45,.15)
+   glove(a,blue if side<0 else '#ff8c0a','#143887' if side<0 else '#bf420c')
+  if impact>.02:
+   for i in range(15):
+    a=i*2.399
+    length=190*impact*(1.2+.31*sin(i))
+    k=Group(0,44,420,az=57*a)
+    plane(k.g(x=length*.75),length,13,white,70)
+   star(Group(0,47,574,az=t*93),289*impact)
+  for starttime in (13.89,14.86):flybits(t-starttime,0,41,1)
+ dof(1300*(1-zoom)+110*fight,1.46,.027)
+ if whiteout>0:plane(Group(z=1760),400,400,white,op=whiteout)
+
+@lru_cache(None)
+def skymap(mode):
+ rng=np.random.default_rng(255)
+ a=1040 if mode=='h' else 780
+ b=1040 if mode=='v' else 780
+ yy,xx=np.mgrid[-1:1:complex(b),-1:1:complex(a)]
+ cloud=np.zeros((b,a),np.float32)
+ for k in range(6):
+  grid=rng.standard_normal((7*2**k,6*2**k),dtype=np.float32)
+  cloud+=cv2.resize(grid,(a,b),interpolation=cv2.INTER_CUBIC)*.56**k
+ shape=np.clip((np.abs(xx)**1.76*1.05+.89*yy**2+.25*yy-.865+cloud*.15)*3,0,1)
+ sky=np.array([81,159,242])+np.array([55,48,13])*(yy+.8)[:,:,None]
+ clouds=236+19*np.tanh(cloud*1.6+2*np.gradient(shape,axis=0))
+ sky=sky*(1-shape[:,:,None])+shape[:,:,None]*(clouds[:,:,None]+np.array([12,2,9]))
+ sky+=np.exp(-((xx+.67)**2+(yy+.78)**2)*8)[:,:,None]*np.array([146,104,97])
+ return np.dstack([np.uint8(np.clip(sky,0,255)),np.full((b,a),255,np.uint8)])
+def umbrella(g,opening):
+ a=27+opening*361
+ b=404-222*opening
+ disc(g.g(z=-64),9,550,'#ece3dd',3,.78,.83)
+ g.g(x=-47,z=-292,ax=-90).draw(13,(47,13,0,0,pi),'#f43870',.21,.87)
+ g.g(z=-250).obj(2,15,5,'#da3764',.33,.84)
+ g.draw(9,(a,b,0,0,0),'#ff477a',.07,.53)
+ disc(g.g(z=b+14),12,43,'#f53858',5,.44,.89)
+ for j in range(8):
+  k=g.g(az=45*j)
+  k.g(x=a*.991).obj(3,8,0,'#e53e64',.21,.7)
+  for i in range(4):
+   x=i/4;y=(i+1)/4
+   xx=(y-x)*a*.994;zz=b*(.69*(x*x-y*y)+.31*(x**4-y**4))
+   p=k.g(x=x*a*.994,z=b*(1-.69*x*x-.31*x**4)+1,ay=90-np.degrees(atan2(zz,xx)))
+   disc(p.g(z=np.hypot(xx,zz)/2),1.9,np.hypot(xx,zz)+1,'#ffbbca',.24,.11,.17)
+def sky(t):
+ startcol('#80beee')
+ g=Group(z=-548,az=3*(t-16.8))
+ g.g(x=56*(t-16.5)).plane(skymap(mode0),w*1.61,h*1.61)
+ fall=E(t,15.50,16.64)
+ q=pop(t,16.4,16.92)
+ up=E(t,17.45,18.32)
+ xx=0 if narrow else 469
+ yy=(-220 if square else -389) if narrow else 14
+ k=Group(xx+36*sin(4*t),yy-(1-fall)*1142+17*sin(5*t),-56+up*1183,80-78*up,14-13*up,-16+14*sin(3*t),(.64 if square else 1)+2.3*up)
+ if narrow:k.C[0]*=(1-up)
+ else:k.C[0]*=(1-up)
+ k.C[1]*=(1-up)
+ umbrella(k.g(az=t*85),q)
+ for j,(txt,xsize) in enumerate([('PROTOTYPE',870),('FIRST.',519)]):
+  p=pop(t,15.57+.185*j,16.36+.185*j)
+  if p<.005:continue
+  y=(179 if square else 272) if narrow else 0
+  y+=(-102 if j==0 else 112)*(1 if not square else .82)
+  base=Group((0 if narrow else -353)-(1-p)*1037,y,-76+85*p,ay=31*(1-p),az=-2+7*(1-p),s=(.87 if square else 1)*p*(1+.045*sin(t*3)))
+  base.g(6,10,-10).txt(txt,xsize,'#459ada','anton',0)
+  base.txt(txt,xsize,white,'anton',0)
+ for j in range(8):
+  a=j*2.4
+  star(Group(476*cos(a),370*sin(a),33,az=t*36),54*max(0,sin(t*6+j)))
+ dof(27,1.27,.053)
+ if t<15.95:plane(Group(z=1880),215,222,white,op=1-E(t,15.55,15.94))
+ if t>17.75:
+  iris=E(t,17.75,18.24)
+  disc(Group(z=1710),228*iris+.5,1,white,.1,0,.01)
+@lru_cache(None)
+def card_art():
+ im,d=tex(948,594,'#ffca37',54)
+ for i in range(28):
+  d.ellipse((303+i*12,-37+i*12,1316-i*12,1016-i*12),outline='#ffad1a',width=4)
+ d.rounded_rectangle((89,200,265,342),26,fill='#ffeca1',outline='#ba7625',width=5)
+ for i in range(3): d.line((99,231+39*i,257,231+39*i),fill='#cc9653',width=6)
+ d.rounded_rectangle((139,215,212,327),22,fill='#ffdd74',outline='#bb7836',width=5)
+ d.ellipse((658,400,786,528),fill='#ff8056');d.ellipse((743,400,871,528),fill='#ffebac')
+ for i in range(3):d.arc((726-13*i,65-12*i,828+13*i,159+12*i),-38,38,fill='#fff7da',width=8)
+ return np.array(im)
+def paycard(g):
+ g.block(635,401,18,39,'#ec920d',.41,.85)
+ g.g(z=10).plane(card_art(),635)
+def customers(t):
+ startcol('#fffafb')
+ intro=E(t,18.02,18.76);exit=E(t,19.94,20.84)
+ ring=Group(z=-110,ax=64*(1-intro),ay=23*(1-intro),az=-66+t*80,s=(3-2*intro)*(1+.7*exit))
+ for i in range(3):
+  a=i*2*pi/3;tint=['#ff4981','#ffb211','#3969ff'][i]
+  ring.draw(13,(476,17,0,a,1.95),tint,.08,.43)
+  for j in range(5):
+   k=a+.18*j-.12
+   ring.g(516*cos(k),516*sin(k)).obj(3,5+6*j,0,tint,.12,.71)
+ for i in range(3):
+  p=pop(t,18.19+i*.174,18.64+i*.174)
+  if p<=0:continue
+  k=Group((i-1)*197,-225+abs(i-1)*21,10,ax=44*(1-p),ay=134*(1-p),az=(i-1)*12,s=p)
+  col=[blue,red,gold][i]
+  sh(k.g(7,15,-48),153,153,.26,.5,.08)
+  disc(k,81,25,col,11,.14,.57)
+  oval(k.g(y=-20,z=20),23,24,15,white)
+  oval(k.g(y=31,z=20),40,19,14,white)
+ for i,(s,ss) in enumerate([('FIND 3 PAYING',662),('CUSTOMERS.',609)]):
+  p=out(t,18.16+.10*i,18.77+.10*i)
+  Group(0,-20+169*i+184*(1-p),27,ax=82*(1-p),s=p).txt(s,ss,ink,'anton',0)
+ g=Group((1 if not narrow else .61)*(1147-396*intro-751*exit),208+26*sin(t*4)-209*exit,352+1039*exit,ax=25*(1-exit),ay=41-43*exit,az=18-379*exit,s=.57+1.06*exit)
+ if narrow:g.C[1]+=(291 if not ver else 373)*(1-exit)
+ paycard(g)
+ dof(75+exit*1250,1.48,.043)
+
+@lru_cache(None)
+def field():
+ rng=np.random.default_rng(721)
+ q=rng.normal(0,.81,(75000,6)).astype(np.float32)
+ q[:,0]=rng.uniform(-pi,pi,len(q))
+ q[:,3]=rng.random(len(q))**.61;q[:,4]=rng.random(len(q))
+ q[:,5]=np.sign(q[:,5])
+ return q
+def galaxy(x,y,size,t,amp):
+ f=field()
+ dll.stars(ptr(f.ctypes.data),len(f),*[ct.c_float(i) for i in (x,y,size,t,amp)])
+@lru_cache(None)
+def big(s,outline,dot):
+ im,d=tex(1800,400)
+ f=font(381,'anton')
+ x=20
+ for c in s:
+  color=white if c!='.' else dot
+  d.text((x,361),c,font=f,fill=color if not outline else (0,0,0,0),anchor='ls',stroke_width=4 if outline else 0,stroke_fill=white)
+  x+=f.getlength(c)-2
+ l,t,r,b=im.getbbox()
+ return np.asarray(im.crop((l-2,t-2,r+2,b+2))).copy()
+def brand(t):
+ startcol('#030406')
+ intro=out(t,20.56,21.34)
+ takeover=E(t,21.95,22.61)
+ exit=E(t,22.94,23.65)
+ end=E(t,23.44,24.23)
+ size=(1030 if not narrow else 713)*(1+.17*takeover+1.82*exit)
+ dx=(391 if not narrow else 121)*(1-takeover)
+ dy=65 if not ver else 245
+ galaxy(dx,dy,size,(t-20.5)*1.47,(1-.49*takeover)*intro)
+ a=cv2.resize(frame,(W//6,H//6))
+ glow=cv2.GaussianBlur(a,(19,19),5)
+ frame[:]=cv2.addWeighted(frame,1,cv2.resize(glow,(W,H)),1.27,0)
+ for j in range(38):
+  b=sin(t*3+j*7.69)
+  if b>0:star(Group(x=.49*w*sin(j*81.7+t*.06),y=.48*h*cos(j*2.11)),7+(j%7)*b*3,white,b*.85)
+ if t<23.72:
+  if t<22.6:
+   bar=Group(y=-h*.427-270*(1-intro)-309*takeover)
+   left=bar.g(x=-w*.418+116,s=.63)
+   join(left,0)
+   if not narrow:bar.g(x=30).txt('Home      Features      How it works      Models      About',617,white,'book',0)
+   p=bar.g(x=.416*w-109)
+   p.block(220,57,5,28,'#f3f5ff',.03,.02)
+   p.g(z=6).txt('Start a battle',155,ink,'bold',-2)
+  zoom=1+9.6*exit**2
+  group=Group(x=(-w*.422+(1-intro)*(-800))*(1-takeover),y=-18*zoom,az=-3+3*intro,s=zoom)
+  full=(157 if not narrow else 131 if square else 176)
+  for i,s in enumerate(('TWO','MINDS.','ONE','ARENA.')):
+   pic=big(s,i%2==0,blue if i==1 else gold)
+   letterheight=(full-6)*(1-1.15*takeover)+takeover*(174 if narrow else 254)
+   pw=letterheight*pic.shape[1]/pic.shape[0]
+   x0=(pw/2)*(1-takeover)
+   y0=(i-1.5)*full-(70 if not ver else 203)
+   if i in (0,1,2):
+    x0-=1777*takeover;y0-=takeover*220
+   else:
+    target=0
+    y0=lerp(y0,target,takeover)
+   group.g(x=x0,y=y0).plane(pic,pw,letterheight)
+  if t<22.55:
+   p=group.g(157,(358 if not narrow else 295 if square else 256)+660*takeover)
+   p.g(x=77,y=-90).txt('One question. Two independent AI minds.',468,white,'book',-2)
+   p.g(x=-13).block(283,75,7,37,'#ffffff',0,.01)
+   p.g(x=-12,z=6).txt('Start a free battle',216,ink,'bold',-2)
+  if t<21.05:
+   q=E(t,20.56,21.05)
+   paycard(Group(1615*q,-625*q,1413-533*q,ax=18*q,ay=-22*q,az=2+99*q,s=1.84-.55*q))
+  if exit>.22:
+   plane(Group(z=1800),352,352,white,op=E(exit,.22,.95))
+ else:
+  plane(Group(z=1502),692,692,white)
+ if t>23.68:
+  startcol('#fcfcfe')
+  r=out(t,23.64,24.44)
+  s=pop(t,23.70,24.43)
+  g=Group(y=100*(1-r),s=.95 if narrow else 1.15)
+  p=g.g(0,-108,44,ay=297*(1-r),az=-37*(1-r),s=s)
+  p.block(188,188,23,48,'#051119',.22,.11,11)
+  p.g(z=14).plane(logo,181)
+  g.g(y=76+87*(1-r)).txt('SANGRAM AI',671,'#04080d','black',-3,r)
+  q=out(t,24.19,24.87)
+  g.g(y=198+54*(1-q)).txt('sangramai.tech',373,'#1946df','book',-3,q)
+def render(i):
+ t=i/24
+ if t<2.67:phone(t)
+ elif t<9.70:office(t)
+ elif t<15.66:sketch(t)
+ elif t<18.16:sky(t)
+ elif t<20.63:customers(t)
+ else:brand(t)
+ return finish(i)
