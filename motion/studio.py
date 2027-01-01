@@ -347,13 +347,13 @@ def office(t):
  bend=E(t,5.35,7.15)
  turn=E(t,7.62,9.67)
  spin=turn*48
- z=-240+1230*look-1330*launch+160*bend
+ z=-220+1210*look-1350*launch+103*bend
  y=54+236*(1-enter)-96*look+55*bend-27*launch
  k=(.79 if narrow else 1.08)+.06*enter+(-.174 if narrow else -.08)*look
- g=Group(247*(1-enter)+37*(1-look)-15*look,y,z,19-9*look+13*launch,29*(1-enter)+(-13+12*bend)*(1-launch)+32*turn,38*(1-enter)-5+7*bend+spin,k)
- g.g(0,-378,-2020).plane(room(),5800,3160)
+ g=Group(247*(1-enter)+37*(1-look)-15*look,y,z,-14+12*look-11*launch,29*(1-enter)+(-13+12*bend)*(1-launch)+32*turn,38*(1-enter)-5+7*bend+spin,k)
+ g.g(0,38,-2000).plane(room(),5400,3510)
  table=g.g(y=297,ax=90)
- table.plane(surface(),5500,3550)
+ table.g(y=-720).plane(surface(),4480,2990)
  sh(table.g(22,45,3),1265,800,.51,.046,.085)
  sh(table.g(609,106,5),396,540,.44,.4,.16)
  sh(table.g(-692,11,6),480,362,.43,.38,.13)
@@ -476,11 +476,11 @@ def sketch(t):
   gg=Group(y=80-389*enter-591*whiteout,z=160,az=-5+6*enter,s=enter)
   gg.g(y=-30).txt('4 ROUNDS',665 if narrow else 850,ink,'anton',0)
   for side in (-1,1):
-   d=(1-enter)*930+143+65*sin(7*t)
+   d=(1-enter)*930+(87 if narrow else 143)+55*sin(7*t)
    l=E(t,13.62,13.91)-E(t,13.91,14.23)+E(t,14.51,14.88)-E(t,14.88,15.29)
    size=(.79 if narrow else 1.07)+.09*impact+.09*E(t,14.2,14.86)
    distance=305*size+(1-l)*d+whiteout*680
-   a=Group(side*distance,54+side*84*sin((t-13.91)*3.245)+58*impact,15+83*impact+42*side*sin(t*4),ax=side*(16-36*l),ay=-4*side,az=side*(13*(1-l)+3)*sin(t*7),s=size)
+   a=Group(side*distance,54+side*84*sin((t-13.91)*3.245)+39*impact,15+83*impact+42*side*sin(t*4),ax=side*(16-36*l),ay=-4*side,az=side*(13*(1-l)+3)*sin(t*7),s=size)
    if side>0:a.M[:,0]*=-1
    sh(Group(side*distance,154,-260),563*size,355*size,.33,.45,.15)
    glove(a,blue if side<0 else '#ff8c0a','#143887' if side<0 else '#bf420c')
@@ -537,8 +537,7 @@ def sky(t):
  xx=0 if narrow else 469
  yy=(-220 if square else -389) if narrow else 14
  k=Group(xx+36*sin(4*t),yy-(1-fall)*1142+17*sin(5*t),-56+up*1183,80-78*up,14-13*up,-16+14*sin(3*t),(.64 if square else 1)+2.3*up)
- if narrow:k.C[0]*=(1-up)
- else:k.C[0]*=(1-up)
+ k.C[0]*=(1-up)
  k.C[1]*=(1-up)
  umbrella(k.g(az=t*85),q)
  for j,(txt,xsize) in enumerate([('PROTOTYPE',870),('FIRST.',519)]):
@@ -546,7 +545,7 @@ def sky(t):
   if p<.005:continue
   y=(179 if square else 272) if narrow else 0
   y+=(-102 if j==0 else 112)*(1 if not square else .82)
-  base=Group((0 if narrow else -353)-(1-p)*1037,y,-76+85*p,ay=31*(1-p),az=-2+7*(1-p),s=(.87 if square else 1)*p*(1+.045*sin(t*3)))
+  base=Group((0 if narrow else -353)-(1-p)*1037,y,-76+85*p,ay=31*(1-p),az=-2+7*(1-p),s=(.84 if square else .9 if ver else 1)*p*(1+.045*sin(t*3)))
   base.g(6,10,-10).txt(txt,xsize,'#459ada','anton',0)
   base.txt(txt,xsize,white,'anton',0)
  for j in range(8):
@@ -586,7 +585,7 @@ def customers(t):
   if p<=0:continue
   k=Group((i-1)*197,-225+abs(i-1)*21,10,ax=44*(1-p),ay=134*(1-p),az=(i-1)*12,s=p)
   col=[blue,red,gold][i]
-  sh(k.g(7,15,-48),153,153,.26,.5,.08)
+  sh(k.g(7,15,-48),153,153,.19,.5,.08)
   disc(k,81,25,col,11,.14,.57)
   oval(k.g(y=-20,z=20),23,24,15,white)
   oval(k.g(y=31,z=20),40,19,14,white)
@@ -594,7 +593,9 @@ def customers(t):
   p=out(t,18.16+.10*i,18.77+.10*i)
   Group(0,-20+169*i+184*(1-p),27,ax=82*(1-p),s=p).txt(s,ss,ink,'anton',0)
  g=Group((1 if not narrow else .61)*(1147-396*intro-751*exit),208+26*sin(t*4)-209*exit,352+1039*exit,ax=25*(1-exit),ay=41-43*exit,az=18-379*exit,s=.57+1.06*exit)
- if narrow:g.C[1]+=(291 if not ver else 373)*(1-exit)
+ if narrow:
+  g.C[1]+=(451 if not ver else 371)*(1-exit)
+  g.C[0]-=(163 if ver else -122)*(1-exit)
  paycard(g)
  dof(75+exit*1250,1.48,.043)
 
@@ -616,7 +617,7 @@ def big(s,outline,dot):
  x=20
  for c in s:
   color=white if c!='.' else dot
-  d.text((x,361),c,font=f,fill=color if not outline else (0,0,0,0),anchor='ls',stroke_width=4 if outline else 0,stroke_fill=white)
+  d.text((x,361),c,font=f,fill=color if not outline else (0,0,0,0),anchor='ls',stroke_width=8 if outline else 0,stroke_fill=white)
   x+=f.getlength(c)-2
  l,t,r,b=im.getbbox()
  return np.asarray(im.crop((l-2,t-2,r+2,b+2))).copy()
@@ -628,8 +629,8 @@ def brand(t):
  end=E(t,23.44,24.23)
  size=(1030 if not narrow else 713)*(1+.17*takeover+1.82*exit)
  dx=(391 if not narrow else 121)*(1-takeover)
- dy=65 if not ver else 245
- galaxy(dx,dy,size,(t-20.5)*1.47,(1-.49*takeover)*intro)
+ dy=65 if not ver else 373
+ galaxy(dx,dy,size,(t-20.5)*1.47,(1-.55*takeover)*intro*min(1,S*1.55)*.87)
  a=cv2.resize(frame,(W//6,H//6))
  glow=cv2.GaussianBlur(a,(19,19),5)
  frame[:]=cv2.addWeighted(frame,1,cv2.resize(glow,(W,H)),1.27,0)
@@ -650,7 +651,7 @@ def brand(t):
   full=(157 if not narrow else 131 if square else 176)
   for i,s in enumerate(('TWO','MINDS.','ONE','ARENA.')):
    pic=big(s,i%2==0,blue if i==1 else gold)
-   letterheight=(full-6)*(1-1.15*takeover)+takeover*(174 if narrow else 254)
+   letterheight=(full-6)*(1-takeover)+takeover*(232 if narrow else 370)
    pw=letterheight*pic.shape[1]/pic.shape[0]
    x0=(pw/2)*(1-takeover)
    y0=(i-1.5)*full-(70 if not ver else 203)
@@ -662,7 +663,7 @@ def brand(t):
    group.g(x=x0,y=y0).plane(pic,pw,letterheight)
   if t<22.55:
    p=group.g(157,(358 if not narrow else 295 if square else 256)+660*takeover)
-   p.g(x=77,y=-90).txt('One question. Two independent AI minds.',468,white,'book',-2)
+   p.g(x=56,y=-90).txt('One question. Two independent AI minds.',426,white,'book',-2)
    p.g(x=-13).block(283,75,7,37,'#ffffff',0,.01)
    p.g(x=-12,z=6).txt('Start a free battle',216,ink,'bold',-2)
   if t<21.05:
