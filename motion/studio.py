@@ -213,7 +213,8 @@ def lcd():
  d.rounded_rectangle((291,35,529,105),40,fill='#170d25')
  d.ellipse((462,48,505,90),fill='#332846')
  d.rounded_rectangle((281,1653,539,1665),6,fill='#fff4ed')
- words(d,(410,329),'9:41',font(200,'book'),white,-7)
+ words(d,(410,303),'9:41',font(182,'book'),white,-7)
+ words(d,(410,461),'My startup',font(67,'bold'),'#5c283e',-2)
  for j in range(4):d.rounded_rectangle((94+13*j,90-8*j,101+13*j,95),3,fill=white)
  d.rounded_rectangle((664,59,726,89),8,outline=white,width=4);d.rectangle((672,67,710,81),fill=white)
  return np.array(im)
@@ -312,23 +313,24 @@ def laptop(g,t,angle,press,boom,focus):
  a.g(z=14).block(1113,692,19,42,'#161429',.35,.25)
  a.g(z=25).block(1073,644,5,22,'#03050b',0,.01)
  disc(a.g(y=-334,z=26),5,3,'#484259')
- join(a.g(y=-248,s=.64),31)
+ join(a.g(y=-242,s=.82),48)
  a.g(y=-85,z=34).txt('TWO MINDS.',652,white,'anton',0)
  for side,n,col in [(-1,'GPT-OSS 120B',blue),(1,'Qwen3.8 27B',gold)]:
   m=a.g(side*243,42,41,s=out(t,3.48+.13*side,4.04+.13*side))
   m.g(x=-171).obj(3,18,0,col,.09,.5)
   m.g(x=22).txt(n,307,white,'book',-2)
- k=a.g(0,185,69+118*focus-77*press,ax=focus*5,ay=-3*focus,s=(1-.10*press)*(1+.06*focus))
+ k=a.g(0,185,69+127*focus-59*press,ax=focus*5,ay=5*focus,s=(1-.10*press)*(1+.06*focus))
  sh(k.g(0,21,-30),600,119,.66,.49,.08,'#4230a5')
  k.block(623,140,55,69,'#9f91fa',.32,.8,22)
- k.g(z=23).block(621,137,31,68,'#e1dafe' if not press else '#fcba42',.10,.5,14)
- k.g(z=42).txt('Start a free battle',450,ink,'bold',-4)
+ k.g(z=23).block(621,137,31,68,'#e1dafe' if press<.32 else '#fcba42',.10,.5,14)
+ k.g(-18,0,42).txt('Start a free battle',426,ink,'bold',-4)
  for u,v,xx,yy in [(241,11,272,-20),(245,-20,272,-20),(272,-20,272,7)]:rod(k,u-4,v,xx-4,yy,6,ink,43)
  if 5.92<t<6.44:
   u=E(t,5.92,6.44)
   for j in range(11):
    aa=j*2*pi/11
    star(k.g(185+cos(aa)*(72+197*u),sin(aa)*(72+197*u),57,az=aa*57),58*(1-u),gold if j%2 else white)
+ return k.g(z=43).C[2]
 def scissors(g):
  for s in (-1,1):
   a=g.g(z=7*s,az=s*16)
@@ -358,9 +360,9 @@ def office(t):
  sh(table.g(609,106,5),396,540,.44,.4,.16)
  sh(table.g(-692,11,6),480,362,.43,.38,.13)
  fly=clip((t-7.36)/2.38);u=out(t,7.36,8.62)
- press=E(t,5.77,5.93)-E(t,5.93,6.13)
+ press=E(t,5.82,5.93)-E(t,5.93,6.13)
  lap=g.g(0,-145*u+490*fly**2,-137*u,ax=-21*u,ay=-54*u-240*fly*fly,az=-20*u-180*fly)
- laptop(lap,t,90-96*pop(t,2.86,3.94),press,fly,look*(1-launch))
+ button_z=laptop(lap,t,90-96*pop(t,2.86,3.94),press,fly,look*(1-launch))
  mug=table.g(746+186*u,-84+423*u,28+497*u-311*fly**2,ax=-242*fly,ay=22*u,az=-42+234*fly,s=1.32)
  cup(mug)
  table.g(-810,42,17,az=-15).plane(plan(1),429)
@@ -372,10 +374,11 @@ def office(t):
   a=j*2*pi/5+.2
   if u>0:
    Group(501*cos(a)*u*(1.4 if not narrow else .73),-550*u*sin(a)-69+81*fly,60+913*fly,40*sin(j+fly*6),42*cos(fly*6+j),81*j+232*fly,s=.31+fly*.27).draw(11,(345,354,36,.1,8*fly+j),white,0,-1,note(['?','Build','Test','$','Raise'][j],['#ffe880','#ffa789','#f9abf5'][j%3]))
- dof(z-222+358*look+377*u,1.84,.052,4)
+ rack=look*(1-launch)
+ dof(lerp(z-184+322*u,button_z,rack),1.68-.92*rack,.042,3)
  if 4.95<t<7.5:
-  p=out(t,4.95,5.85);a=E(t,6.37,7.52)
-  cursor(831-625*p+962*a,672-547*p+342*a,1.02,19-26*p,press)
+  p=out(t,4.95,5.85);a=E(t,6.31,7.2)
+  cursor(831-(652 if narrow else 524)*p+962*a,672-536*p+342*a,1.02,19-26*p,press)
  if 4.45<t<7.67 and not narrow:
   b=round(69*S*(E(t,4.45,5.18)-E(t,7,7.67)))
   if b>0:frame[:b]=12;frame[-b:]=12
@@ -435,13 +438,13 @@ def flybits(t,x,y,s,level=1):
   else:star(g,66,gold)
 def sketch(t):
  startcol('#ebc6ec')
- zoom=E(t,10.27,11.51)
- fight=E(t,12.64,13.49)
+ zoom=E(t,10.30,11.32)
+ fight=E(t,12.78,13.49)
  impact1=exp(-((t-13.91)/.098)**2);impact2=exp(-((t-14.88)/.10)**2);impact=impact1+impact2
  whiteout=E(t,15.26,15.71)
  scale=1.06 if not narrow else (1 if ver else .83)
  u=E(t,9.72,10.66)
- v=E(t,11.05,11.64)
+ v=E(t,11.07,11.55)
  x=-(-295+606*u)*(1-zoom)
  g=Group(x,61*(1-zoom),1300*(1-zoom)-150*zoom-490*fight,19*(1-zoom),-9*(1-zoom),-23+382*zoom+12*fight+7*impact,scale+impact*.1)
  g.g(z=-38).plane(surface(),5480)
@@ -470,7 +473,7 @@ def sketch(t):
  sh(g.g(px+98,py-153,18,az=32),66,449,.22,.43,.43)
  pencil(mark)
  if t>12.69:
-  enter=E(t,12.77,13.57)
+  enter=E(t,12.95,13.51)
   backdrop=g.g(z=120)
   plane(backdrop,2190,2480,'#fff6e8',op=enter*.9)
   gg=Group(y=80-389*enter-591*whiteout,z=160,az=-5+6*enter,s=enter)
@@ -545,7 +548,7 @@ def sky(t):
   if p<.005:continue
   y=(179 if square else 272) if narrow else 0
   y+=(-102 if j==0 else 112)*(1 if not square else .82)
-  base=Group((0 if narrow else -353)-(1-p)*1037,y,-76+85*p,ay=31*(1-p),az=-2+7*(1-p),s=(.84 if square else .9 if ver else 1)*p*(1+.045*sin(t*3)))
+  base=Group((0 if narrow else -353)-(1-p)*1037,y,-76+85*p,ay=31*(1-p),az=-2+7*(1-p),s=(.84 if square else .87 if ver else 1)*p*(1+.045*sin(t*3)))
   base.g(6,10,-10).txt(txt,xsize,'#459ada','anton',0)
   base.txt(txt,xsize,white,'anton',0)
  for j in range(8):
@@ -629,7 +632,7 @@ def brand(t):
  end=E(t,23.44,24.23)
  size=(1030 if not narrow else 713)*(1+.17*takeover+1.82*exit)
  dx=(391 if not narrow else 121)*(1-takeover)
- dy=65 if not ver else 373
+ dy=65 if not ver else 350
  galaxy(dx,dy,size,(t-20.5)*1.47,(1-.55*takeover)*intro*min(1,S*1.55)*.87)
  a=cv2.resize(frame,(W//6,H//6))
  glow=cv2.GaussianBlur(a,(19,19),5)
@@ -679,8 +682,16 @@ def brand(t):
   s=pop(t,23.70,24.43)
   g=Group(y=100*(1-r),s=.95 if narrow else 1.15)
   p=g.g(0,-108,44,ay=297*(1-r),az=-37*(1-r),s=s)
-  p.block(188,188,23,48,'#051119',.22,.11,11)
-  p.g(z=14).plane(logo,181)
+  sh(p.g(0,12,-18),192,192,.24,.26,.09,'#163253')
+  p.block(194,194,25,45,'#020916',.09,.08,11)
+  p.g(z=14).plane(logo,159)
+  if t<24.69:
+   ph=E(t,23.7,24.69)
+   for j,col in enumerate([blue,gold]):
+    a=ph*7.9+j*pi;rr=119+172*ph
+    orbit=g.g(0,-108,ax=-8,ay=9,az=47)
+    orbit.draw(13,(rr,11*(1-ph)+.1,0,a,(1-ph)*2.3),col,.08,.61)
+    star(orbit.g(rr*cos(a),rr*sin(a),45),66*(1-ph),col)
   g.g(y=76+87*(1-r)).txt('SANGRAM AI',671,'#04080d','black',-3,r)
   q=out(t,24.19,24.87)
   g.g(y=198+54*(1-q)).txt('sangramai.tech',373,'#1946df','book',-3,q)
