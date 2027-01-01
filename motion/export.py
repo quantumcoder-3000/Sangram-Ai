@@ -2,20 +2,13 @@ exec(open("studio.py",encoding="utf8").read())
 import base64
 import imageio_ffmpeg as ff
 mode={'Reels':'v','YouTube':'h','Square':'s'}[sys.argv[1]]
-def overview(shots,cols):
- init(mode,180)
- refs=[sample(i*24) for i in shots]
- still=np.vstack([np.hstack(refs[j:j+cols]) for j in range(0,len(refs),cols)])
- buf=cv2.imencode('.jpg',still[:,:,::-1],[int(cv2.IMWRITE_JPEG_QUALITY),75])[1]
- data=base64.b64encode(buf).decode('ascii')
- for j in range(0,len(data),4096):print('FRAMECHECK~'+data[j:j+4096]+'~')
 def encode(name,frames,audio=False):
  options=['-i','sound.wav','-c:a','aac','-b:a','256k'] if audio else ['-an']
- proc=subprocess.Popen([ff.get_ffmpeg_exe(),'-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-framerate','24','-i','pipe:0',*options,'-c:v','libx264','-preset','veryfast','-threads','2','-crf','16','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',name],stdin=subprocess.PIPE)
+ proc=subprocess.Popen([ff.get_ffmpeg_exe(),'-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-framerate','24','-i','pipe:0',*options,'-c:v','libx264','-preset','veryfast','-threads','2','-crf','16','-maxrate','20M','-bufsize','30M','-g','48','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',name],stdin=subprocess.PIPE)
  for j in range(frames):
   im=sample(j)
   proc.stdin.write(memoryview(im))
-  if j%100==0:print(j,flush=True)
+  if j%100==0:print(j,round(time.monotonic()-startTime,1),flush=True)
  proc.stdin.close()
  assert proc.wait()==0
  cap=cv2.VideoCapture(name)
@@ -114,14 +107,46 @@ def sound_design():
  for i in (0,1):
   ir=noise(times(.65),181,7100)*np.exp(-times(.65)*9.8)*.003
   track[:,i]+=signal.fftconvolve(track[:,i],ir)[:len(track)]
- track=np.tanh(track*2.36)*.846*np.clip((length-times(length))/.31,0,1)[:,None]
+ track=np.tanh(track*2.36)*.788*np.clip((length-times(length))/.31,0,1)[:,None]
  with wave.open('sound.wav','wb') as o:
   o.setparams((2,2,sr,len(track),'NONE','NONE'));o.writeframes((track*32767).astype('<i2').tobytes())
  print('TEST: stereo sound',len(track),'samples, dB peak',20*np.log10(abs(track).max()),'RMS',20*np.log10((track**2).mean()**.5))
 
-def sample(i):return render(i)
-overview([1.7,3.9,5.5,5.94,6.65,8.4,11.9,14.88,16.88,19.14,21.58,24.37],4 if mode=='v' else 3)
-init(mode,360)
-sound_design()
-def sample(i):return render(i*4)
-encode('Sangram-AI-edit-check.mp4',158,False)
+def sample(i):
+ # Integrate a short shutter over fast camera and object movement.
+ t=i/24
+ if any(a<t<b for a,b in [(0,.41),(2.28,3.55),(4.46,5.24),(7.11,9.75),(10.32,11.38),(12.90,13.49),(13.63,14.10),(14.60,15.05),(15.56,16.54),(17.55,18.37),(20.14,21.04),(22.01,22.52),(23.03,23.84)]):
+  x=render(i-.192)
+  y=render(i)
+  z=render(i+.192)
+  return cv2.addWeighted(cv2.addWeighted(x,.5,z,.5,0),.58,y,.42,0)
+ return render(i)
+def validate(name):
+ import hashlib
+ pcm=subprocess.check_output([ff.get_ffmpeg_exe(),'-loglevel','error','-xerror','-i',name,'-map','0:a:0','-ar','48000','-ac','2','-f','f32le','-'])
+ decoded=np.frombuffer(pcm,np.float32).reshape((-1,2))
+ assert abs(len(decoded)-1264000)<=1024 and np.isfinite(decoded).all()
+ assert .005<np.sqrt((decoded**2).mean())<.5
+ assert (abs(decoded).max()<1)
+ print('TEST: AAC frames',len(decoded),'peak',abs(decoded).max(),'file bytes',os.stat(name).st_size,'digest',hashlib.sha256(Path(name).read_bytes()).hexdigest())
+ cap=cv2.VideoCapture(name);stills=[];index=0
+ for index in range(632):
+  ok,v=cap.read()
+  assert ok, 'Video decode failed at %d'%index
+  if index in (6,38,60,82,100,130,142,154,195,215,241,286,326,334,357,390,410,443,473,492,514,549,580,614):
+   stills.append(cv2.resize(v,(W//5,H//5),interpolation=cv2.INTER_AREA))
+ assert not cap.read()[0]
+ cap.release()
+ cols=6 if mode=='v' else 4 if mode=='s' else 3
+ still=np.vstack([np.hstack(stills[j:j+cols]) for j in range(0,len(stills),cols)])
+ buf=cv2.imencode('.jpg',still,[cv2.IMWRITE_JPEG_QUALITY,82])[1]
+ data=base64.b64encode(buf).decode('ascii')
+ for j in range(0,len(data),4096):print('FRAMECHECK~'+data[j:j+4096]+'~')
+ print('TEST: decoded all 632 frames',name)
+if __name__=='__main__':
+ startTime=time.monotonic()
+ init(mode,1080)
+ sound_design()
+ name='Sangram-AI-Arena-'+sys.argv[1]+'.mp4'
+ encode(name,632,True)
+ validate(name)
