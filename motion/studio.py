@@ -378,7 +378,7 @@ def office(t):
  dof(lerp(z-184+322*u,button_z,rack),1.68-.92*rack,.042,3)
  if 4.95<t<7.5:
   p=out(t,4.95,5.85);a=E(t,6.31,7.2)
-  cursor(831-(652 if narrow else 524)*p+962*a,672-536*p+342*a,1.02,19-26*p,press)
+  cursor(831-(652 if narrow else 524)*p+962*a,672-(583 if narrow else 549)*p+342*a,1.02,19-26*p,press)
  if 4.45<t<7.67 and not narrow:
   b=round(69*S*(E(t,4.45,5.18)-E(t,7,7.67)))
   if b>0:frame[:b]=12;frame[-b:]=12
@@ -413,6 +413,11 @@ def underline(g,q,col,wide):
  if q<.01:return
  a=scribble(col,wide)
  g.g((q-1)*303,0,2).plane(np.ascontiguousarray(a[:,:max(3,int(q*1480))]),606*q,67)
+@lru_cache(None)
+def flash():
+ im,d=tex(560,560)
+ d.polygon([(280+(256 if i%2 else 111)*cos(i*pi/12),280+(256 if i%2 else 111)*sin(i*pi/12)) for i in range(24)],white)
+ return np.array(im)
 def glove(g,col,alt):
  # Folded leather, inner thumb, wrapped cuff and piped seam
  g.g(-165,3,-10,az=-1).block(184,282,184,52,alt,.06,.58,51)
@@ -493,7 +498,7 @@ def sketch(t):
     length=190*impact*(1.2+.31*sin(i))
     k=Group(0,44,420,az=57*a)
     plane(k.g(x=length*.75),length,13,white,70)
-   star(Group(0,47,574,az=t*93),289*impact)
+   Group(0,47,574,az=t*93).plane(flash(),247*impact)
   for starttime in (13.89,14.86):flybits(t-starttime,0,41,1)
  dof(1300*(1-zoom)+110*fight,1.46,.027)
  if whiteout>0:plane(Group(z=1760),400,400,white,op=whiteout)
@@ -586,7 +591,7 @@ def customers(t):
  for i in range(3):
   p=pop(t,18.19+i*.174,18.64+i*.174)
   if p<=0:continue
-  k=Group((i-1)*197,-225+abs(i-1)*21,10,ax=44*(1-p),ay=134*(1-p),az=(i-1)*12,s=p)
+  k=Group((i-1)*197,-225+abs(i-1)*21,10,ax=44*(1-p),ay=109*(1-p),az=(i-1)*12,s=p)
   col=[blue,red,gold][i]
   sh(k.g(7,15,-48),153,153,.19,.5,.08)
   disc(k,81,25,col,11,.14,.57)
@@ -620,7 +625,7 @@ def big(s,outline,dot):
  x=20
  for c in s:
   color=white if c!='.' else dot
-  d.text((x,361),c,font=f,fill=color if not outline else (0,0,0,0),anchor='ls',stroke_width=8 if outline else 0,stroke_fill=white)
+  d.text((x,361),c,font=f,fill=color if not outline else (0,0,0,0),anchor='ls',stroke_width=9 if outline else 0,stroke_fill=white)
   x+=f.getlength(c)-2
  l,t,r,b=im.getbbox()
  return np.asarray(im.crop((l-2,t-2,r+2,b+2))).copy()
@@ -642,7 +647,7 @@ def brand(t):
   if b>0:star(Group(x=.49*w*sin(j*81.7+t*.06),y=.48*h*cos(j*2.11)),7+(j%7)*b*3,white,b*.85)
  if t<23.72:
   if t<22.6:
-   bar=Group(y=-h*.427-270*(1-intro)-309*takeover)
+   bar=Group(y=-h*.422-270*(1-intro)-309*takeover)
    left=bar.g(x=-w*.418+116,s=.63)
    join(left,0)
    if not narrow:bar.g(x=30).txt('Home      Features      How it works      Models      About',617,white,'book',0)
@@ -694,7 +699,7 @@ def brand(t):
     star(orbit.g(rr*cos(a),rr*sin(a),45),66*(1-ph),col)
   g.g(y=76+87*(1-r)).txt('SANGRAM AI',671,'#04080d','black',-3,r)
   q=out(t,24.19,24.87)
-  g.g(y=198+54*(1-q)).txt('sangramai.tech',373,'#1946df','book',-3,q)
+  g.g(y=198+54*(1-q)).txt('sangramai.tech',414,'#1946df','book',-3,q)
 def render(i):
  t=i/24
  if t<2.67:phone(t)
